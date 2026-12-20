@@ -85,18 +85,25 @@ def parse_diff(text: str) -> list[FileChange]:
     files: list[FileChange] = []
     cur: FileChange | None = None
     new_line = 0
+    old_left = new_left = 0
+    awaiting_header = False
     for raw in text.splitlines():
         if raw.startswith("diff --git "):
             m = re.match(r"diff --git a/(.+?) b/(.+)$", raw)
             cur = FileChange(path=m.group(2) if m else raw.split()[-1])
             files.append(cur)
+            old_left = new_left = 0
+            awaiting_header = True
             continue
-        if cur is None:
-            if raw.startswith("--- "):  # plain diff without git header
+        # Header-like lines inside a hunk are ordinary additions/removals.
+        in_hunk = old_left > 0 or new_left > 0
+        if not in_hunk and raw.startswith("--- "):
+            if not awaiting_header:
                 cur = FileChange(path="")
                 files.append(cur)
-            else:
-                continue
+            awaiting_header = False
+        if cur is None:
+            continue
         if raw.startswith("new file mode"):
             cur.status = "added"
         elif raw.startswith("deleted file mode"):
@@ -107,17 +114,24 @@ def parse_diff(text: str) -> list[FileChange]:
             cur.path = raw[len("rename to "):]
         elif raw.startswith("Binary files ") or raw.startswith("GIT binary patch"):
             cur.status = "binary"
-        elif raw.startswith("--- "):
-            if not cur.path and raw[4:] != "/dev/null":
-                cur.path = re.sub(r"^a/", "", raw[4:].split("\t")[0])
-        elif raw.startswith("+++ "):
+        elif not in_hunk and raw.startswith("--- "):
+            source = raw[4:].split("\t")[0]
+            if source == "/dev/null":
+                cur.status = "added"
+            elif not cur.path:
+                cur.path = re.sub(r"^a/", "", source)
+        elif not in_hunk and raw.startswith("+++ "):
             target = raw[4:].split("\t")[0]
-            if target != "/dev/null":
+            if target == "/dev/null":
+                cur.status = "deleted"
+            else:
                 cur.path = re.sub(r"^b/", "", target)
         elif raw.startswith("@@"):
-            m = re.match(r"@@ -\d+(?:,\d+)? \+(\d+)", raw)
-            new_line = int(m.group(1)) if m else 0
+            m = re.match(r"@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))?", raw)
+            if m:
+                old_left, new_line, new_left = int(m[1] or 1), int(m[2]), int(m[3] or 1)
         elif raw.startswith("+"):
+            new_left -= 1
             cur.added += 1
             line = raw[1:]
             for tag, (_, rx, _) in CONTENT_TAGS.items():
@@ -125,10 +139,13 @@ def parse_diff(text: str) -> list[FileChange]:
                     cur.hits.setdefault(tag, []).append(new_line)
             new_line += 1
         elif raw.startswith("-"):
+            old_left -= 1
             cur.removed += 1
             if re.match(r"\s*(public |export |def |func |fn |pub fn |class |interface |type |module\.exports)", raw[1:]):
                 cur.removed_defs += 1
         elif raw.startswith(" "):
+            old_left -= 1
+            new_left -= 1
             new_line += 1
     return [f for f in files if f.path]
 

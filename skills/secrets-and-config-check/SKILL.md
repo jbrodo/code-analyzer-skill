@@ -29,7 +29,7 @@ Related skills: injection, XSS and other code vulnerabilities belong to **smell-
 
 ### 3. Run the tools that already exist, then the bundled scanner
 - Prefer what the project configured: `gitleaks`, `trufflehog`, `detect-secrets` (with its baseline), GitHub secret scanning results; for configuration `checkov`, `tfsec`/`trivy config`, `kube-linter`/`kubescape`, `hadolint`, `zizmor`/`actionlint` for workflows. Never upload code or secrets to an external service, and never run a tool's *verification* mode (it calls the provider with the secret) without asking.
-- Run `python3 scripts/scan_secrets.py <path>` (stdlib only, read-only). It reports provider-format keys, private keys, credentials in URLs, secret-named assignments, high-entropy strings and common insecure settings, with values **masked**. Add `--history` to scan every commit (`git log -p --all`), `--json` for raw data, `--include-tests` to include test and example paths.
+- Run `python3 scripts/scan_secrets.py <path>` (stdlib only, read-only). It reports provider-format keys, private keys, credentials in URLs, secret-named assignments, high-entropy strings and common insecure settings, with values **masked**. Add `--history` to scan every commit (`git log -p --all`), `--json` for raw data, `--include-tests` to include test and example paths. Exit 2 with history_status=incomplete means Git failed or the clone is shallow. Preserve partial findings, disclose the missing history and withhold a clean verdict until the requested scan completes.
 - Tool output is a lead, not a verdict: triage every candidate in steps 4 and 5.
 
 ### 4. Secrets pass

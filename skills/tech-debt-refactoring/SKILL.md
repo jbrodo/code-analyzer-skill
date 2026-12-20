@@ -21,7 +21,7 @@ Related skills: **smell-and-security-check** finds and validates smells (reuse i
 - Read what the project already knows about its debt: ADRs, `TODO`/`FIXME` conventions, debt labels in the issue tracker if available, existing static-analysis results (Sonar debt ratio, CodeClimate), postmortems, `CHANGELOG`, deprecation notices from dependencies.
 
 ### 3. Collect evidence of interest
-- Run `python3 scripts/debt_hotspots.py <repo-root>` (stdlib only, read-only). It ranks files by **churn × complexity** from `git log` and lists cold debt (complex but untouched) and debt markers (TODO/FIXME, lint suppressions, deprecations). Use `--since` to match the goal's horizon and `--json` for raw data.
+- Run `python3 scripts/debt_hotspots.py <repo-root>` (stdlib only, read-only). It ranks files by **churn × complexity** from `git log` and lists cold debt (complex but untouched) and debt markers (TODO/FIXME, lint suppressions, deprecations). Use `--since` to match the goal's horizon and `--json` for raw data. Check summary.history_status before ranking. With partial history, churn is a lower bound. With unavailable history, ignore churn and scores. Only infer cold debt from complete history.
 - Add what the project's tools measure (complexity, duplication, coverage, outdated or vulnerable dependencies, build time, flaky tests); commands and signals per category are in `references/debt-catalog.md`.
 - Use history for co-change and defects: files that change together across module boundaries, files touched by `fix`/`bug`/`revert` commits (`git log --format=%s -- <file>`), many authors on one file.
 - Evidence first, opinion last: a complex file nobody touches has low interest; a simple-looking module that every incident passes through has high interest.

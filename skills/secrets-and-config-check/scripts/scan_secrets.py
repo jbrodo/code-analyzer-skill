@@ -294,13 +294,13 @@ def scan_files(root: Path, scanner: Scanner, include_tests: bool, max_files: int
     return findings, len(files)
 
 
-def scan_history(root: Path, scanner: Scanner, include_tests: bool) -> list[dict]:
+def scan_history(root: Path, scanner: Scanner, include_tests: bool) -> tuple[list[dict], bool]:
     cmd = ["git", "-C", str(root), "log", "-p", "--all", "--reverse", "--no-color", "--no-ext-diff",
            "--format=commit %h %ad", "--date=short", "-U0"]
     try:
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     except OSError:
-        return []
+        return [], False
     seen: dict[tuple, dict] = {}
     commit = date = path = ""
     lineno = 0
@@ -327,8 +327,16 @@ def scan_history(root: Path, scanner: Scanner, include_tests: bool) -> list[dict
                         item.update(file=path, line=lineno, commit=commit, date=date)
                         seen[key] = item
             lineno += 1
-    proc.wait()
-    return list(seen.values())
+    proc.stdout.close()
+    complete = proc.wait() == 0
+    if complete:
+        try:
+            shallow = subprocess.run(["git", "-C", str(root), "rev-parse", "--is-shallow-repository"],
+                                     capture_output=True, check=True)
+            complete = shallow.stdout.strip() == b"false"
+        except (OSError, subprocess.CalledProcessError):
+            complete = False
+    return list(seen.values()), complete
 
 
 SEV_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
@@ -351,12 +359,16 @@ def main() -> int:
         return 2
     scanner = Scanner(args.min_entropy, not args.no_config)
     findings, nfiles = scan_files(root, scanner, args.include_tests, args.max_files)
-    history = scan_history(root, scanner, args.include_tests) if args.history else []
+    history, complete = scan_history(root, scanner, args.include_tests) if args.history else ([], True)
+    status = "complete" if args.history else "not_requested"
+    if not complete:
+        status = "incomplete"
+        print("History scan incomplete: Git failed or the repository is shallow.", file=sys.stderr)
     findings.sort(key=lambda i: (i["kind"] != "secret", SEV_ORDER[i["severity"]], i["file"], i["line"]))
     history.sort(key=lambda i: (SEV_ORDER[i["severity"]], i["file"], i["line"]))
     if args.json:
         json.dump({"root": str(root), "files_scanned": nfiles, "findings": findings,
-                   "history": history}, sys.stdout, indent=2, ensure_ascii=False)
+                   "history": history, "history_status": status}, sys.stdout, indent=2, ensure_ascii=False)
         print()
     else:
         print(f"Scanned {nfiles} files under {root}"
@@ -372,6 +384,8 @@ def main() -> int:
             for i in history:
                 print(f"  [{i['severity']}] {i['commit']} {i['date']} {i['file']}:{i['line']} {i['rule']} value={i['value']}")
         print("\nValues are masked. Triage every item: references/secret-patterns.md, references/insecure-config.md.")
+    if not complete:
+        return 2
     return 1 if args.fail_on_findings and (findings or history) else 0
 
 

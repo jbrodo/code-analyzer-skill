@@ -22,6 +22,10 @@ Usage:
 
 --diff REF       only changed lines since REF (e.g. origin/main); the
                  percentage and --fail-under then use diff coverage.
+                 Missing changed source files are checked under --source
+                 (default: repository root). Zero measured lines yield N/A.
+--fail-under PCT exit 1 below threshold, 2 for incomplete data or errors.
+                 A diff with no applicable lines and no missing files exits 0.
 --source DIR     also list source files under DIR that have no coverage data
                  at all (never loaded by the tests), skipping test files.
 --compare FILE   an earlier --json output: print the coverage delta and the
@@ -450,7 +454,7 @@ def analyse(cov: dict[str, FileCov], changed: dict[str, set[int]] | None, exclud
         "total": {
             "lines": tot_lines,
             "covered": tot_cov,
-            "line_pct": round(100.0 * tot_cov / tot_lines, 1) if tot_lines else 100.0,
+            "line_pct": round(100.0 * tot_cov / tot_lines, 1) if tot_lines else None,
             "branches": tot_br,
             "branches_covered": tot_br_cov,
             "branch_pct": round(100.0 * tot_br_cov / tot_br, 1) if tot_br else None,
@@ -477,7 +481,8 @@ def print_report(res: dict, formats: list[str], unreported: list[str], delta: di
     t = res["total"]
     label = "Diff coverage (changed lines only)" if res["mode"] == "diff" else "Coverage"
     br = f", branches {t['branch_pct']}% ({t['branches_covered']}/{t['branches']})" if t["branch_pct"] is not None else ""
-    print(f"## {label}\nformat: {', '.join(formats)} · lines {t['line_pct']}% ({t['covered']}/{t['lines']}){br}\n")
+    pct = f"{t['line_pct']}%" if t["line_pct"] is not None else "N/A"
+    print(f"## {label}\nformat: {', '.join(formats)} · lines {pct} ({t['covered']}/{t['lines']}){br}\n")
     gaps = [f for f in res["files"] if f["uncovered_ranges"] or f["partial_branches"]]
     print(f"## Files with untested code ({len(gaps)} of {len(res['files'])}, most missing lines first)")
     if not gaps:
@@ -500,7 +505,8 @@ def print_report(res: dict, formats: list[str], unreported: list[str], delta: di
         if len(unreported) > top:
             print(f"... {len(unreported) - top} more")
     if delta:
-        print(f"\n## Change since the earlier run\nlines {delta['before_pct']}% -> {delta['after_pct']}%")
+        before, after = (f"{v}%" if v is not None else "N/A" for v in (delta["before_pct"], delta["after_pct"]))
+        print(f"\n## Change since the earlier run\nlines {before} -> {after}")
         for f in delta["files"][:top]:
             nc = fmt_ranges([tuple(r) for r in f["newly_covered"]]) or "none"
             print(f"- {f['file']}: {f['before_pct']}% -> {f['after_pct']}%; newly covered: {nc}")
@@ -538,8 +544,12 @@ def main() -> int:
             return 2
     res = analyse(cov, changed, args.exclude)
     unreported = []
-    if args.source:
-        unreported = find_unreported(args.source.resolve(), root, set(cov), args.exclude)
+    if args.source or changed is not None:
+        source = args.source.resolve() if args.source else root
+        if not source.is_dir():
+            print(f"invalid source directory: {source}", file=sys.stderr)
+            return 2
+        unreported = find_unreported(source, root, set(cov), args.exclude)
         if changed is not None:
             unreported = [u for u in unreported if u in changed]
     delta = compare(json.loads(args.compare.read_text()), res) if args.compare else None
@@ -550,7 +560,17 @@ def main() -> int:
         print()
     else:
         print_report(res, formats, unreported, delta, args.top)
-    if args.fail_under is not None and res["total"]["line_pct"] < args.fail_under:
+    if args.fail_under is None:
+        return 0
+    if unreported:
+        print("Coverage incomplete: source files missing from report", file=sys.stderr)
+        return 2
+    if res["total"]["line_pct"] is None:
+        if changed is not None:
+            return 0
+        print("Coverage incomplete: no measured lines", file=sys.stderr)
+        return 2
+    if res["total"]["line_pct"] < args.fail_under:
         print(f"\ncoverage {res['total']['line_pct']}% is below {args.fail_under}%", file=sys.stderr)
         return 1
     return 0

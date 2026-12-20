@@ -26,7 +26,7 @@ Missing an essential artefact? Ask once, and meanwhile proceed with what exists.
 Pick the cheapest technique that fits (details in `references/rca-techniques.md`):
 - **Read the stack trace** from the first frame in project code, not the top frame; for chained exceptions read the innermost cause (`Caused by`, `__cause__`, `InnerException`, wrapped `%w` errors).
 - **Differential debugging**: compare a working and failing case (input, environment, version) and narrow the difference.
-- **`git bisect`** when it used to work: `git bisect start <bad> <good>` + `git bisect run <test command>`.
+- **`git bisect`** when it used to work: `git bisect start <bad> <good>` + `git bisect run <test command>`. Skip untestable commits with exit 125 as shown in `references/rca-techniques.md`.
 - **Instrument**: targeted logging/assertions around the suspected state; debugger breakpoints; tracing.
 - **Data-flow trace backwards**: from the wrong value to where it was produced.
 The language guide in `references/languages/` lists debugging tools and the common bug patterns of that language; `references/symptom-catalog.md` maps frequent symptoms to likely causes.
