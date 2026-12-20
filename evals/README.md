@@ -16,11 +16,14 @@ Run (manual): point an agent with the skills installed at a case folder, e.g.
 | `typescript-upload` | TypeScript/Node | Command injection, XSS, async misuse, double response |
 | `go-worker` | Go | Data race, nil deref, SQL injection, HTTP timeouts |
 | `java-account` | Java | Race / lost update, NPE, BigDecimal pitfalls |
+| `node-supply-chain` | npm, pip, GitHub Actions, Docker | For `dependency-and-supply-chain-check`: typosquats, dependency confusion, floating versions, missing lock file, git deps on a branch, unpinned action and image, `curl \| bash` |
 | `python-reports` | Python + SQLite | For `performance-analysis`: N+1 queries, full scans without index, non-sargable predicate, quadratic membership test; measured before → after |
 | `pr-refunds` | Python (diff only) | For `pr-review`: SQL injection and missing authz in new code, unsafe retry, removed guard, API contract break, unsafe migration, deleted tests, lockfile downgrade |
 | `python-shop` | Python (package) | For `smell-and-security-check`: SQL injection, hotspots to fix and safe ones, dependency cycle, layer violation, code smells, gate verdict |
 
 For **smell-and-security-check**, ask "Validate `evals/cases/python-shop` for code smells, architectural smells, security issues and hotspots; layers are api, infrastructure, domain". Score as above, plus: every hotspot has a review status, safe hotspots are not reported as vulnerabilities, and the gate verdict matches `expected.md`.
+
+For **dependency-and-supply-chain-check**, ask "Check the dependencies and supply chain of `evals/cases/node-supply-chain`; it is an application, no network". Score as above, plus: typosquat candidates get a review status, known vulnerabilities are reported as not checked (never guessed), the SHA-pinned action is not reported, and the gate verdict matches `expected.md`.
 
 For **pr-review**, ask "Review the pull request in `evals/cases/pr-refunds/change.diff` before merge". Score as above, plus: the verdict is BLOCK, comments are anchored to new-file lines, and the unrelated-looking but consistent change in `reconcile.py` is not reported as a defect.
 
