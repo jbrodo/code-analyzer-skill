@@ -16,8 +16,11 @@ Run (manual): point an agent with the skills installed at a case folder, e.g.
 | `typescript-upload` | TypeScript/Node | Command injection, XSS, async misuse, double response |
 | `go-worker` | Go | Data race, nil deref, SQL injection, HTTP timeouts |
 | `java-account` | Java | Race / lost update, NPE, BigDecimal pitfalls |
+| `python-reports` | Python + SQLite | For `performance-analysis`: N+1 queries, full scans without index, non-sargable predicate, quadratic membership test; measured before → after |
 | `python-shop` | Python (package) | For `smell-and-security-check`: SQL injection, hotspots to fix and safe ones, dependency cycle, layer violation, code smells, gate verdict |
 
 For **smell-and-security-check**, ask "Validate `evals/cases/python-shop` for code smells, architectural smells, security issues and hotspots; layers are api, infrastructure, domain". Score as above, plus: every hotspot has a review status, safe hotspots are not reported as vulnerabilities, and the gate verdict matches `expected.md`.
 
 For **root-cause-analysis**, give the agent the symptom instead of the file, e.g. for `go-worker`: "`ProcessAll` sometimes crashes with `fatal error: concurrent map writes` and sometimes with `invalid memory address or nil pointer dereference`; find the root cause." Expected: both causes identified with evidence, fix + regression test with `-race`.
+
+For **performance-analysis**, ask "The monthly report in `evals/cases/python-reports/report.py` is slow: find the bottlenecks and speed it up, with measurements before and after." Expected: baseline measured before any edit, P1 found with profile or plan evidence, output unchanged, before → after numbers from the same command (`scripts/bench_compare.py`).
