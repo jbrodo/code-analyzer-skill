@@ -23,6 +23,10 @@ jobs:
           python3 skills/smell-and-security-check/scripts/dependency_graph.py evals/cases/python-shop --layers "api,infrastructure,domain" --json > graph.json
           python3 -c "import json; d = json.load(open('graph.json')); assert len(d['cycles']) == 1 and len(d['layer_violations']) == 1, d"
           python3 skills/smell-and-security-check/scripts/dependency_graph.py . > /dev/null
+      - name: Diff risk map flags the seeded PR
+        run: |
+          python3 skills/pr-review/scripts/diff_risk.py evals/cases/pr-refunds/change.diff --json > risk.json
+          python3 -c "import json; d = json.load(open('risk.json')); s = {x['signal'] for x in d['signals']}; assert d['overall_risk'] == 'high' and {'tests-removed', 'migration-with-code', 'lockfile-only'} <= s, d"
 
   npx-skills-add:
     runs-on: ubuntu-latest
@@ -39,12 +43,12 @@ jobs:
         run: |
           out="$(npx -y skills@latest add ./ --list 2>&1)"
           echo "$out"
-          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check; do
+          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check pr-review; do
             echo "$out" | grep -q "$s" || { echo "missing skill: $s"; exit 1; }
           done
       - name: Each skill installs on its own
         run: |
-          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check; do
+          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check pr-review; do
             dir="$(mktemp -d)"
             (cd "$dir" && npx -y skills@latest add "$GITHUB_WORKSPACE" --skill "$s" -a claude-code -y --copy)
             test -f "$dir/.claude/skills/$s/SKILL.md"

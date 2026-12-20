@@ -13,6 +13,7 @@ Le skill seguono il formato aperto **Agent Skills** (una cartella con `SKILL.md`
 | [`fix-implementation`](skills/fix-implementation/SKILL.md) | "correggi / sistema / proponi come implementare" | Test che riproduce il bug, diff minimo e idiomatico, verifica, analisi d'impatto |
 | [`best-practices-audit`](skills/best-practices-audit/SKILL.md) | "segue le best practice?", valutazione qualità/maturità | Scorecard per 9 categorie con evidenze e piano di miglioramento prioritizzato |
 | [`smell-and-security-check`](skills/smell-and-security-check/SKILL.md) | "valida code smell / architectural smell", "ci sono vulnerabilità o security hotspot?", quality gate su PR | Esito del quality gate (FAIL / PASS WITH CONDITIONS / PASS) con code smell, architectural smell, security issue (CWE, OWASP Top 10 2021 e 2025) e hotspot revisionati (safe / to-fix / to-review) |
+| [`pr-review`](skills/pr-review/SKILL.md) | "revisiona questa PR", "è sicuro fare merge?", diff o branch prima del merge | Verdetto di merge (BLOCK / MERGE AFTER CHANGES / MERGE), mappa dei rischi del diff e commenti ancorati alle righe modificate, con domande per l'autore |
 
 Le skill si richiamano tra loro: l'analisi passa i finding a `fix-implementation`, la RCA cerca i "fratelli" del bug con `code-analysis`, l'audit consegna i difetti trovati alle altre due, il check di smell e sicurezza passa le vulnerabilità confermate a `fix-implementation`.
 
@@ -37,10 +38,14 @@ Lo script [`detect_stack.py`](shared/scripts/detect_stack.py) (solo libreria sta
 
 Il report si chiude con un **quality gate** (quello del progetto se esiste, altrimenti uno predefinito) e funziona sia sull'intero repository sia solo sul codice nuovo di una PR. Lo script [`dependency_graph.py`](skills/smell-and-security-check/scripts/dependency_graph.py) (solo libreria standard, sola lettura) costruisce il grafo delle dipendenze interne per 11 linguaggi e riporta cicli, fan-in/fan-out, instabilità, hub e, con `--layers`, le violazioni dei layer; `--fail-on-cycles` lo rende utilizzabile in CI.
 
+## Revisione delle pull request
+
+`pr-review` guarda **solo quello che la PR cambia** (diff rispetto al merge base) e cerca cosa può rompersi dopo il merge: cambi di comportamento rispetto all'intento dichiarato, contratti rotti (API, schema, eventi, config) cercando i chiamanti fuori dal diff, migrazioni non sicure con deploy a rotazione o rollback, regressioni di sicurezza, retry non idempotenti, test rimossi o indeboliti, dipendenze cambiate. Lo script [`diff_risk.py`](skills/pr-review/scripts/diff_risk.py) (solo libreria standard, sola lettura) legge un diff (`gh pr diff 42 | python3 diff_risk.py -` o `--base origin/main`) e ordina i file per rischio; `--json` e `--fail-on high` lo rendono utilizzabile in CI. I problemi preesistenti non bloccano il merge e vanno in una lista separata.
+
 ## Struttura del repository
 
 ```
-skills/                    # le 5 skill, ognuna autosufficiente e installabile da sola
+skills/                    # le skill, ognuna autosufficiente e installabile da sola
   <skill>/SKILL.md
   <skill>/references/      # riferimenti specifici + copie dei file condivisi
   <skill>/scripts/detect_stack.py
@@ -71,6 +76,9 @@ npx skills add https://github.com/jbrodo/code-analyzer-skill --skill code-analys
 # solo la validazione di smell e sicurezza
 npx skills add jbrodo/code-analyzer-skill --skill smell-and-security-check
 
+# solo la revisione delle pull request
+npx skills add jbrodo/code-analyzer-skill --skill pr-review
+
 # installarne alcune
 npx skills add jbrodo/code-analyzer-skill --skill code-analysis --skill root-cause-analysis
 
@@ -98,6 +106,7 @@ Ogni skill si installa da sola con tutte le sue guide e il suo script: non serve
 | `fix-implementation` | Implementazione di correzioni testate |
 | `best-practices-audit` | Verifica delle best practice con scorecard |
 | `smell-and-security-check` | Validazione di code smell, architectural smell, security issue e hotspot con quality gate |
+| `pr-review` | Revisione del solo diff di una PR con i rischi prima del merge |
 
 ### Claude Code (plugin)
 ```
@@ -119,6 +128,7 @@ Esempi di richieste:
 - "Correggi F1 e F3 del report."
 - "Il modulo `billing` segue le best practice Go? Dammi una scorecard."
 - "Valida questa PR per code smell, architectural smell, vulnerabilità e security hotspot."
+- "Revisiona la PR #42: ci sono rischi a fare merge?"
 - "Ci sono dipendenze cicliche o violazioni dei layer `api → service → domain` in `src/`?"
 
 ## Sviluppo
