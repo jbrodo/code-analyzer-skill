@@ -1,0 +1,20 @@
+# Evals
+
+Small programs with seeded defects and the findings a good run must produce. Use them to check a skill after editing it, or to compare models/agents.
+
+Run (manual): point an agent with the skills installed at a case folder, e.g.
+"Analyze `evals/cases/go-worker` with the code-analysis skill", then score the report against `expected.md`:
+
+- **Recall** — expected findings reported (location within ±2 lines, same defect).
+- **Precision** — reported findings that are real (not in the list but correct counts as real).
+- **Calibration** — severity within one level of the expected one.
+- **Format** — follows `references/report-format.md`.
+
+| Case | Language | Main themes |
+|---|---|---|
+| `python-orders` | Python | SQL injection, swallowed errors, mutable default, money |
+| `typescript-upload` | TypeScript/Node | Command injection, XSS, async misuse, double response |
+| `go-worker` | Go | Data race, nil deref, SQL injection, HTTP timeouts |
+| `java-account` | Java | Race / lost update, NPE, BigDecimal pitfalls |
+
+For **root-cause-analysis**, give the agent the symptom instead of the file, e.g. for `go-worker`: "`ProcessAll` sometimes crashes with `fatal error: concurrent map writes` and sometimes with `invalid memory address or nil pointer dereference`; find the root cause." Expected: both causes identified with evidence, fix + regression test with `-race`.

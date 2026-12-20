@@ -1,0 +1,20 @@
+name: validate-skills
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Shared files are in sync
+        run: python3 scripts/sync_shared.py --check
+      - name: SKILL.md files are valid
+        run: python3 scripts/validate_skills.py
+      - name: Stack detector runs
+        run: python3 shared/scripts/detect_stack.py evals

@@ -1,0 +1,11 @@
+{
+  "name": "code-analyzer-skill",
+  "owner": { "name": "jbrodo" },
+  "plugins": [
+    {
+      "name": "code-analyzer",
+      "source": "./",
+      "description": "Code analysis, root cause analysis, fix implementation and best-practices audit skills for any programming language."
+    }
+  ]
+}
