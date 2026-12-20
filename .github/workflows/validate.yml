@@ -28,6 +28,13 @@ jobs:
           python3 skills/dependency-and-supply-chain-check/scripts/supply_chain_scan.py evals/cases/node-supply-chain --json > supply.json
           python3 -c "import json, collections; d = json.load(open('supply.json')); k = collections.Counter(f['kind'] for f in d['findings']); w = {f['where'] for f in d['findings']}; assert k['possible-typosquat'] == 2 and k['vcs-unpinned'] == 2 and all(k[x] for x in ['dependency-confusion', 'insecure-source', 'floating-version', 'missing-lockfile', 'unpinned-action', 'remote-script', 'unpinned-image']) and '.github/workflows/ci.yml:7' not in w, (k, w)"
           python3 skills/dependency-and-supply-chain-check/scripts/supply_chain_scan.py . > /dev/null
+      - name: Benchmark comparison runs and detects a regression
+        run: |
+          s=skills/performance-analysis/scripts/bench_compare.py
+          python3 $s run --name before --runs 5 --warmup 1 --out before.json -- python3 -c "pass"
+          python3 $s compare before.json before.json
+          printf '10\n11\n10\n12\n11\n' > a.txt; printf '20\n21\n22\n20\n21\n' > b.txt
+          if python3 $s compare a.txt b.txt --fail-on-regression; then echo "regression not detected"; exit 1; fi
 
   npx-skills-add:
     runs-on: ubuntu-latest
@@ -44,12 +51,12 @@ jobs:
         run: |
           out="$(npx -y skills@latest add ./ --list 2>&1)"
           echo "$out"
-          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check dependency-and-supply-chain-check tech-debt-refactoring; do
+          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check tech-debt-refactoring performance-analysis dependency-and-supply-chain-check; do
             echo "$out" | grep -q "$s" || { echo "missing skill: $s"; exit 1; }
           done
       - name: Each skill installs on its own
         run: |
-          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check dependency-and-supply-chain-check tech-debt-refactoring; do
+          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check tech-debt-refactoring performance-analysis dependency-and-supply-chain-check; do
             dir="$(mktemp -d)"
             (cd "$dir" && npx -y skills@latest add "$GITHUB_WORKSPACE" --skill "$s" -a claude-code -y --copy)
             test -f "$dir/.claude/skills/$s/SKILL.md"
