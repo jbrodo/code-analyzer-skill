@@ -18,6 +18,11 @@ jobs:
         run: python3 scripts/validate_skills.py
       - name: Stack detector runs
         run: python3 shared/scripts/detect_stack.py evals
+      - name: Dependency graph finds the seeded cycle and layer violation
+        run: |
+          python3 skills/smell-and-security-check/scripts/dependency_graph.py evals/cases/python-shop --layers "api,infrastructure,domain" --json > graph.json
+          python3 -c "import json; d = json.load(open('graph.json')); assert len(d['cycles']) == 1 and len(d['layer_violations']) == 1, d"
+          python3 skills/smell-and-security-check/scripts/dependency_graph.py . > /dev/null
 
   npx-skills-add:
     runs-on: ubuntu-latest
@@ -30,16 +35,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: All four skills are discoverable
+      - name: All skills are discoverable
         run: |
           out="$(npx -y skills@latest add ./ --list 2>&1)"
           echo "$out"
-          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit; do
+          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check; do
             echo "$out" | grep -q "$s" || { echo "missing skill: $s"; exit 1; }
           done
       - name: Each skill installs on its own
         run: |
-          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit; do
+          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check; do
             dir="$(mktemp -d)"
             (cd "$dir" && npx -y skills@latest add "$GITHUB_WORKSPACE" --skill "$s" -a claude-code -y --copy)
             test -f "$dir/.claude/skills/$s/SKILL.md"

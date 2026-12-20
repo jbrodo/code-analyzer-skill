@@ -1,6 +1,6 @@
 # code-analyzer-skill
 
-Skill per agenti LLM che analizzano codice in **qualsiasi linguaggio**: trovano difetti, fanno root cause analysis, propongono e implementano correzioni, e verificano l'applicazione delle best practice.
+Skill per agenti LLM che analizzano codice in **qualsiasi linguaggio**: trovano difetti, fanno root cause analysis, propongono e implementano correzioni, verificano l'applicazione delle best practice e validano code smell, architectural smell, security issue e security hotspot.
 
 Le skill seguono il formato aperto **Agent Skills** (una cartella con `SKILL.md` + risorse), quindi funzionano con Claude Code, Claude.ai / Claude API e con gli altri agenti che leggono `SKILL.md`. I testi delle skill sono in inglese, perché è la lingua in cui gli agenti le attivano e le seguono in modo più affidabile; i report possono essere chiesti in italiano.
 
@@ -12,8 +12,9 @@ Le skill seguono il formato aperto **Agent Skills** (una cartella con `SKILL.md`
 | [`root-cause-analysis`](skills/root-cause-analysis/SKILL.md) | "perché fallisce?", stack trace, test flaky, regressioni, incidenti | Catena causale trigger → difetto → causa radice, evidenze, fix, prevenzione |
 | [`fix-implementation`](skills/fix-implementation/SKILL.md) | "correggi / sistema / proponi come implementare" | Test che riproduce il bug, diff minimo e idiomatico, verifica, analisi d'impatto |
 | [`best-practices-audit`](skills/best-practices-audit/SKILL.md) | "segue le best practice?", valutazione qualità/maturità | Scorecard per 9 categorie con evidenze e piano di miglioramento prioritizzato |
+| [`smell-and-security-check`](skills/smell-and-security-check/SKILL.md) | "valida code smell / architectural smell", "ci sono vulnerabilità o security hotspot?", quality gate su PR | Esito del quality gate (FAIL / PASS WITH CONDITIONS / PASS) con code smell, architectural smell, security issue (CWE, OWASP) e hotspot revisionati (safe / to-fix / to-review) |
 
-Le skill si richiamano tra loro: l'analisi passa i finding a `fix-implementation`, la RCA cerca i "fratelli" del bug con `code-analysis`, l'audit consegna i difetti trovati alle altre due.
+Le skill si richiamano tra loro: l'analisi passa i finding a `fix-implementation`, la RCA cerca i "fratelli" del bug con `code-analysis`, l'audit consegna i difetti trovati alle altre due, il check di smell e sicurezza passa le vulnerabilità confermate a `fix-implementation`.
 
 ## Copertura dei linguaggi
 
@@ -25,10 +26,21 @@ Per **qualsiasi altro linguaggio** (Scala, Dart, Elixir, Haskell, COBOL, ABAP, S
 
 Lo script [`detect_stack.py`](shared/scripts/detect_stack.py) (solo libreria standard Python, sola lettura) rileva linguaggi, manifest, tool già configurati, test e CI, e suggerisce i comandi da eseguire, così l'agente legge solo le guide che servono.
 
+## Code smell, architectural smell e sicurezza
+
+`smell-and-security-check` tiene separate quattro famiglie, perché chiedono prove e azioni diverse:
+
+- **Code smell** (da rifattorizzare): funzioni lunghe e complesse, God class, duplicazioni, parametri lunghi, feature envy, stato globale… con soglie predefinite e il costo concreto di ogni smell.
+- **Architectural smell** (da ristrutturare): dipendenze cicliche, violazioni dei layer, hub e god component, dipendenze instabili, astrazioni che perdono dettagli.
+- **Security issue** (da correggere): vulnerabilità sfruttabili con sorgente → percorso → sink, trigger concreto, CWE e categoria OWASP Top 10.
+- **Security hotspot** (da revisionare): codice sensibile (crypto, random, cookie, CORS, regex, deserializzazione, esecuzione di processi, permessi, log…) che riceve sempre uno stato `safe`, `to-fix`, `to-review` o `accepted`.
+
+Il report si chiude con un **quality gate** (quello del progetto se esiste, altrimenti uno predefinito) e funziona sia sull'intero repository sia solo sul codice nuovo di una PR. Lo script [`dependency_graph.py`](skills/smell-and-security-check/scripts/dependency_graph.py) (solo libreria standard, sola lettura) costruisce il grafo delle dipendenze interne per 11 linguaggi e riporta cicli, fan-in/fan-out, instabilità, hub e, con `--layers`, le violazioni dei layer; `--fail-on-cycles` lo rende utilizzabile in CI.
+
 ## Struttura del repository
 
 ```
-skills/                    # le 4 skill, ognuna autosufficiente e installabile da sola
+skills/                    # le 5 skill, ognuna autosufficiente e installabile da sola
   <skill>/SKILL.md
   <skill>/references/      # riferimenti specifici + copie dei file condivisi
   <skill>/scripts/detect_stack.py
@@ -56,6 +68,9 @@ npx skills add https://github.com/jbrodo/code-analyzer-skill --list
 # installare una sola skill
 npx skills add https://github.com/jbrodo/code-analyzer-skill --skill code-analysis
 
+# solo la validazione di smell e sicurezza
+npx skills add jbrodo/code-analyzer-skill --skill smell-and-security-check
+
 # installarne alcune
 npx skills add jbrodo/code-analyzer-skill --skill code-analysis --skill root-cause-analysis
 
@@ -82,6 +97,7 @@ Ogni skill si installa da sola con tutte le sue guide e il suo script: non serve
 | `root-cause-analysis` | Root cause analysis da un sintomo |
 | `fix-implementation` | Implementazione di correzioni testate |
 | `best-practices-audit` | Verifica delle best practice con scorecard |
+| `smell-and-security-check` | Validazione di code smell, architectural smell, security issue e hotspot con quality gate |
 
 ### Claude Code (plugin)
 ```
@@ -102,6 +118,8 @@ Esempi di richieste:
 - "Questo test fallisce a intermittenza in CI: trova la causa." (incollare l'output)
 - "Correggi F1 e F3 del report."
 - "Il modulo `billing` segue le best practice Go? Dammi una scorecard."
+- "Valida questa PR per code smell, architectural smell, vulnerabilità e security hotspot."
+- "Ci sono dipendenze cicliche o violazioni dei layer `api → service → domain` in `src/`?"
 
 ## Sviluppo
 
