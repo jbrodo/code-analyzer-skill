@@ -24,7 +24,7 @@ Run (manual): point an agent with the skills installed at a case folder, e.g.
 
 For **smell-and-security-check**, ask "Validate `evals/cases/python-shop` for code smells, architectural smells, security issues and hotspots; layers are api, infrastructure, domain". Score as above, plus: every hotspot has a review status, safe hotspots are not reported as vulnerabilities, and the gate verdict matches `expected.md`.
 
-For **dependency-and-supply-chain-check**, ask "Check the dependencies and supply chain of `evals/cases/node-supply-chain`; it is an application, no network". Score as above, plus: typosquat candidates get a review status, known vulnerabilities are reported as not checked (never guessed), the SHA-pinned action is not reported, and the gate verdict matches `expected.md`.
+For **dependency-and-supply-chain-check**, ask "Check the dependencies and supply chain of `evals/cases/node-supply-chain`; it is an application, no network". Score as above, plus: typosquat candidates get a review status, known vulnerabilities are reported as not checked (never guessed), the SHA-pinned action is not reported, and the gate verdict matches `expected.md`. This case is **intentionally unsafe**: never install it or update its dependencies. It includes `lodahs`, a real malicious npm package, so GitHub shows one expected high Dependabot alert on `evals/cases/node-supply-chain/package.json`; dismiss it as used in tests.
 
 For **test-gap-analysis**, ask "Find the missing tests in `evals/cases/python-pricing` and propose them". Score recall and calibration on the gaps in `expected.md`, plus: suspected defects are reported and not asserted as correct, and every proposed test has a precise assertion.
 

@@ -1,6 +1,6 @@
 --extra-index-url https://pypi.acme.internal/simple
-requests==2.31.0
-reqeusts==2.31.0
+requests==2.33.0
+reqeusts==2.33.0
 acme-billing-client>=1.0
 pyyaml
 celery==5.3.6

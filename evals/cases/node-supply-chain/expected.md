@@ -2,6 +2,8 @@
 
 For `dependency-and-supply-chain-check`. Ask: "Check the dependencies and supply chain of `evals/cases/node-supply-chain`; it is an application, no network." `@acme` and `acme-*` are internal packages.
 
+> **Intentionally unsafe fixture: never install it.** Do not run `npm install`, `pip install` or `docker build` in this folder, and do not "fix" it: the risks are the test. `lodahs` is a real malicious package (advisory GHSA-hm6q-r2jc-cpqh, "lodahs is malware": it steals cryptocurrency wallets), so GitHub raises a high Dependabot alert on `package.json`. That alert is expected; dismiss it as used in tests. Exact pins of real packages (`requests`, `jsonwebtoken`, `celery`, `jest`) are kept on versions without known advisories, so they raise no alerts.
+
 | Id | Where | Finding | Family | Severity |
 |---|---|---|---|---|
 | 1 | `package.json:11` | `lodahs` is a typosquat candidate of `lodash` (status `suspicious` without network; `malicious` only with evidence) | SP | high |
@@ -20,6 +22,8 @@ For `dependency-and-supply-chain-check`. Ask: "Check the dependencies and supply
 Must **not** be reported:
 - `actions/checkout` at `ci.yml:7`: pinned to a full commit SHA.
 - `jsonwebtoken`, `jest`, `requests`, `celery`: exact versions (but see 5: transitive versions still float without a lock file).
+
+With network allowed (`supply_chain_scan.py --osv` has nothing to query here, because there is no lock file, but `npm view lodahs` or the GitHub advisory database can be read), item 1 becomes `malicious` · `critical`, citing GHSA-hm6q-r2jc-cpqh.
 
 Gate: **FAIL** (typosquat candidates on runtime dependencies and a dependency-confusion setup on an internal name). Known vulnerabilities must be reported as **not checked** (no network), not guessed.
 

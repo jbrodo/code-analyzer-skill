@@ -188,4 +188,6 @@ python3 scripts/validate_skills.py    # controlli che girano anche in CI
 
 Per verificare la qualità dopo una modifica, eseguire le skill sui casi di [`evals/`](evals/README.md) e confrontare con `expected.md` (recall, precisione, calibrazione della severità).
 
+I casi di `evals/` contengono **difetti e dipendenze volutamente insicuri**: non vanno installati né corretti. In particolare `evals/cases/node-supply-chain` dichiara `lodahs`, un vero pacchetto npm malevolo, per provare `dependency-and-supply-chain-check`: l'avviso Dependabot "alto" su quel `package.json` è atteso e va chiuso come "usato nei test". La CI legge questi file senza mai installarli.
+
 Per aggiungere un linguaggio: creare `shared/languages/<id>.md` con le stesse sezioni delle altre guide, aggiungerlo a `shared/languages/README.md` e alle tabelle `EXTENSIONS`/`COMMANDS` di `detect_stack.py`, poi sincronizzare.
