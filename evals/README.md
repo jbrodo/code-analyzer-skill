@@ -17,7 +17,10 @@ Run (manual): point an agent with the skills installed at a case folder, e.g.
 | `go-worker` | Go | Data race, nil deref, SQL injection, HTTP timeouts |
 | `java-account` | Java | Race / lost update, NPE, BigDecimal pitfalls |
 | `python-shop` | Python (package) | For `smell-and-security-check`: SQL injection, hotspots to fix and safe ones, dependency cycle, layer violation, code smells, gate verdict |
+| `python-pricing` | Python (package) | For `test-gap-analysis`: untested money paths and error paths, boundaries, a module never imported, a test that asserts nothing, suspected defects not to lock in; coverage reports in three formats |
 
 For **smell-and-security-check**, ask "Validate `evals/cases/python-shop` for code smells, architectural smells, security issues and hotspots; layers are api, infrastructure, domain". Score as above, plus: every hotspot has a review status, safe hotspots are not reported as vulnerabilities, and the gate verdict matches `expected.md`.
+
+For **test-gap-analysis**, ask "Find the missing tests in `evals/cases/python-pricing` and propose them". Score recall and calibration on the gaps in `expected.md`, plus: suspected defects are reported and not asserted as correct, and every proposed test has a precise assertion.
 
 For **root-cause-analysis**, give the agent the symptom instead of the file, e.g. for `go-worker`: "`ProcessAll` sometimes crashes with `fatal error: concurrent map writes` and sometimes with `invalid memory address or nil pointer dereference`; find the root cause." Expected: both causes identified with evidence, fix + regression test with `-race`.

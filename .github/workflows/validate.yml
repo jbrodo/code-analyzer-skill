@@ -23,6 +23,12 @@ jobs:
           python3 skills/smell-and-security-check/scripts/dependency_graph.py evals/cases/python-shop --layers "api,infrastructure,domain" --json > graph.json
           python3 -c "import json; d = json.load(open('graph.json')); assert len(d['cycles']) == 1 and len(d['layer_violations']) == 1, d"
           python3 skills/smell-and-security-check/scripts/dependency_graph.py . > /dev/null
+      - name: Coverage gaps reads every report of the eval case alike
+        run: |
+          for r in coverage.xml lcov.info coverage.json; do
+            python3 skills/test-gap-analysis/scripts/coverage_gaps.py "evals/cases/python-pricing/coverage/$r" --json > gaps.json
+            python3 -c "import json; d = json.load(open('gaps.json')); t = d['total']; f = {x['file']: x for x in d['files']}; assert (t['covered'], t['lines'], t['branches_covered'], t['branches']) == (21, 34, 6, 14), t; assert f['evals/cases/python-pricing/pricing/cart.py']['uncovered_ranges'] == [[13, 13], [23, 23], [25, 28], [36, 36]], f"
+          done
 
   npx-skills-add:
     runs-on: ubuntu-latest
@@ -39,12 +45,12 @@ jobs:
         run: |
           out="$(npx -y skills@latest add ./ --list 2>&1)"
           echo "$out"
-          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check; do
+          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check test-gap-analysis; do
             echo "$out" | grep -q "$s" || { echo "missing skill: $s"; exit 1; }
           done
       - name: Each skill installs on its own
         run: |
-          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check; do
+          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check test-gap-analysis; do
             dir="$(mktemp -d)"
             (cd "$dir" && npx -y skills@latest add "$GITHUB_WORKSPACE" --skill "$s" -a claude-code -y --copy)
             test -f "$dir/.claude/skills/$s/SKILL.md"

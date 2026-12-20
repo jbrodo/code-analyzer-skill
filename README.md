@@ -1,6 +1,6 @@
 # code-analyzer-skill
 
-Skill per agenti LLM che analizzano codice in **qualsiasi linguaggio**: trovano difetti, fanno root cause analysis, propongono e implementano correzioni, verificano l'applicazione delle best practice e validano code smell, architectural smell, security issue e security hotspot.
+Skill per agenti LLM che analizzano codice in **qualsiasi linguaggio**: trovano difetti, fanno root cause analysis, propongono e implementano correzioni, verificano l'applicazione delle best practice e validano code smell, architectural smell, security issue e security hotspot, trovano il codice non testato e propongono i test mancanti.
 
 Le skill seguono il formato aperto **Agent Skills** (una cartella con `SKILL.md` + risorse), quindi funzionano con Claude Code, Claude.ai / Claude API e con gli altri agenti che leggono `SKILL.md`. I testi delle skill sono in inglese, perché è la lingua in cui gli agenti le attivano e le seguono in modo più affidabile; i report possono essere chiesti in italiano.
 
@@ -13,8 +13,9 @@ Le skill seguono il formato aperto **Agent Skills** (una cartella con `SKILL.md`
 | [`fix-implementation`](skills/fix-implementation/SKILL.md) | "correggi / sistema / proponi come implementare" | Test che riproduce il bug, diff minimo e idiomatico, verifica, analisi d'impatto |
 | [`best-practices-audit`](skills/best-practices-audit/SKILL.md) | "segue le best practice?", valutazione qualità/maturità | Scorecard per 9 categorie con evidenze e piano di miglioramento prioritizzato |
 | [`smell-and-security-check`](skills/smell-and-security-check/SKILL.md) | "valida code smell / architectural smell", "ci sono vulnerabilità o security hotspot?", quality gate su PR | Esito del quality gate (FAIL / PASS WITH CONDITIONS / PASS) con code smell, architectural smell, security issue (CWE, OWASP Top 10 2021 e 2025) e hotspot revisionati (safe / to-fix / to-review) |
+| [`test-gap-analysis`](skills/test-gap-analysis/SKILL.md) | "cosa non è testato?", "aggiungi i test mancanti", copertura di una PR, report di coverage | Gap di test ordinati per rischio, test proposti o scritti nello stile del progetto, copertura prima/dopo e verifica che ogni test fallisca se il comportamento si rompe |
 
-Le skill si richiamano tra loro: l'analisi passa i finding a `fix-implementation`, la RCA cerca i "fratelli" del bug con `code-analysis`, l'audit consegna i difetti trovati alle altre due, il check di smell e sicurezza passa le vulnerabilità confermate a `fix-implementation`.
+Le skill si richiamano tra loro: l'analisi passa i finding a `fix-implementation`, la RCA cerca i "fratelli" del bug con `code-analysis`, l'audit consegna i difetti trovati alle altre due, il check di smell e sicurezza passa le vulnerabilità confermate a `fix-implementation`, l'analisi dei test mancanti passa i comportamenti sospetti a `code-analysis` invece di fissarli in un test.
 
 ## Copertura dei linguaggi
 
@@ -37,10 +38,16 @@ Lo script [`detect_stack.py`](shared/scripts/detect_stack.py) (solo libreria sta
 
 Il report si chiude con un **quality gate** (quello del progetto se esiste, altrimenti uno predefinito) e funziona sia sull'intero repository sia solo sul codice nuovo di una PR. Lo script [`dependency_graph.py`](skills/smell-and-security-check/scripts/dependency_graph.py) (solo libreria standard, sola lettura) costruisce il grafo delle dipendenze interne per 11 linguaggi e riporta cicli, fan-in/fan-out, instabilità, hub e, con `--layers`, le violazioni dei layer; `--fail-on-cycles` lo rende utilizzabile in CI.
 
+## Test mancanti e copertura
+
+`test-gap-analysis` misura la copertura con il comando del progetto (righe e branch), legge il report, guarda oltre la copertura (codice eseguito ma senza asserzioni, error path, valori limite, integrazioni solo mockate), ordina i gap per rischio e propone i test, oppure li scrive se richiesto. Poi verifica: i test passano in più esecuzioni, la copertura sale sulle righe promesse e ogni test fallisce se si rompe la riga che protegge. Se il comportamento attuale sembra sbagliato non lo fissa in un test ma lo segnala come difetto sospetto.
+
+Lo script [`coverage_gaps.py`](skills/test-gap-analysis/scripts/coverage_gaps.py) (solo libreria standard, sola lettura) legge LCOV, Cobertura, JaCoCo, Clover, Go coverprofile, coverage.py JSON, Istanbul e SimpleCov e riporta righe e branch non coperti per file; `--diff origin/main` calcola la copertura delle sole righe cambiate, `--source` elenca i file mai caricati dai test, `--compare` mostra cosa hanno coperto i nuovi test e `--fail-under` lo rende utilizzabile in CI.
+
 ## Struttura del repository
 
 ```
-skills/                    # le 5 skill, ognuna autosufficiente e installabile da sola
+skills/                    # le skill, ognuna autosufficiente e installabile da sola
   <skill>/SKILL.md
   <skill>/references/      # riferimenti specifici + copie dei file condivisi
   <skill>/scripts/detect_stack.py
@@ -71,6 +78,9 @@ npx skills add https://github.com/jbrodo/code-analyzer-skill --skill code-analys
 # solo la validazione di smell e sicurezza
 npx skills add jbrodo/code-analyzer-skill --skill smell-and-security-check
 
+# solo la ricerca dei test mancanti con verifica della copertura
+npx skills add jbrodo/code-analyzer-skill --skill test-gap-analysis
+
 # installarne alcune
 npx skills add jbrodo/code-analyzer-skill --skill code-analysis --skill root-cause-analysis
 
@@ -98,6 +108,7 @@ Ogni skill si installa da sola con tutte le sue guide e il suo script: non serve
 | `fix-implementation` | Implementazione di correzioni testate |
 | `best-practices-audit` | Verifica delle best practice con scorecard |
 | `smell-and-security-check` | Validazione di code smell, architectural smell, security issue e hotspot con quality gate |
+| `test-gap-analysis` | Test mancanti ordinati per rischio, con verifica della copertura |
 
 ### Claude Code (plugin)
 ```
@@ -120,6 +131,8 @@ Esempi di richieste:
 - "Il modulo `billing` segue le best practice Go? Dammi una scorecard."
 - "Valida questa PR per code smell, architectural smell, vulnerabilità e security hotspot."
 - "Ci sono dipendenze cicliche o violazioni dei layer `api → service → domain` in `src/`?"
+- "Cosa non è testato in `src/billing/`? Proponi i test che mancano."
+- "Questa PR ha test sufficienti? Calcola la copertura delle righe cambiate rispetto a `main`."
 
 ## Sviluppo
 
