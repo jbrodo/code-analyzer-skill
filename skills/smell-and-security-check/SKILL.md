@@ -40,7 +40,7 @@ Use `references/architectural-smells.md` and the dependency graph. Check the dec
 
 ### 6. Security issues and hotspots pass
 Use `references/security-issues.md` and `references/security-hotspots.md`.
-- **Security issue**: you can describe the source, the path and the sink (or the missing control) and the flaw is exploitable under conditions you state. Map it to a CWE and an OWASP Top 10 category. Severity from `references/severity-rubric.md`.
+- **Security issue**: you can describe the source, the path and the sink (or the missing control) and the flaw is exploitable under conditions you state. Map it to a CWE and to its OWASP Top 10 category in both the 2021 and the 2025 edition (mapping in `references/security-issues.md`). Severity from `references/severity-rubric.md`.
 - **Security hotspot**: the code uses a security-sensitive API or pattern (crypto, randomness, cookies, CORS, regex on input, deserialization, file upload, process execution, permissions, logging, debug flags) and whether it is safe depends on context. For each hotspot answer the review questions in the catalog and give a **review status**: `safe` (with the reason), `to-fix` (it is in fact an issue: move it to the issues list), or `to-review` (needs context you do not have: say exactly what to check). Give each hotspot a **review priority** (`high` / `medium` / `low`).
 - Never call something a vulnerability without a trigger, and never leave a hotspot without a status.
 

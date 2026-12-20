@@ -12,7 +12,7 @@ Le skill seguono il formato aperto **Agent Skills** (una cartella con `SKILL.md`
 | [`root-cause-analysis`](skills/root-cause-analysis/SKILL.md) | "perché fallisce?", stack trace, test flaky, regressioni, incidenti | Catena causale trigger → difetto → causa radice, evidenze, fix, prevenzione |
 | [`fix-implementation`](skills/fix-implementation/SKILL.md) | "correggi / sistema / proponi come implementare" | Test che riproduce il bug, diff minimo e idiomatico, verifica, analisi d'impatto |
 | [`best-practices-audit`](skills/best-practices-audit/SKILL.md) | "segue le best practice?", valutazione qualità/maturità | Scorecard per 9 categorie con evidenze e piano di miglioramento prioritizzato |
-| [`smell-and-security-check`](skills/smell-and-security-check/SKILL.md) | "valida code smell / architectural smell", "ci sono vulnerabilità o security hotspot?", quality gate su PR | Esito del quality gate (FAIL / PASS WITH CONDITIONS / PASS) con code smell, architectural smell, security issue (CWE, OWASP) e hotspot revisionati (safe / to-fix / to-review) |
+| [`smell-and-security-check`](skills/smell-and-security-check/SKILL.md) | "valida code smell / architectural smell", "ci sono vulnerabilità o security hotspot?", quality gate su PR | Esito del quality gate (FAIL / PASS WITH CONDITIONS / PASS) con code smell, architectural smell, security issue (CWE, OWASP Top 10 2021 e 2025) e hotspot revisionati (safe / to-fix / to-review) |
 
 Le skill si richiamano tra loro: l'analisi passa i finding a `fix-implementation`, la RCA cerca i "fratelli" del bug con `code-analysis`, l'audit consegna i difetti trovati alle altre due, il check di smell e sicurezza passa le vulnerabilità confermate a `fix-implementation`.
 
@@ -32,7 +32,7 @@ Lo script [`detect_stack.py`](shared/scripts/detect_stack.py) (solo libreria sta
 
 - **Code smell** (da rifattorizzare): funzioni lunghe e complesse, God class, duplicazioni, parametri lunghi, feature envy, stato globale… con soglie predefinite e il costo concreto di ogni smell.
 - **Architectural smell** (da ristrutturare): dipendenze cicliche, violazioni dei layer, hub e god component, dipendenze instabili, astrazioni che perdono dettagli.
-- **Security issue** (da correggere): vulnerabilità sfruttabili con sorgente → percorso → sink, trigger concreto, CWE e categoria OWASP Top 10.
+- **Security issue** (da correggere): vulnerabilità sfruttabili con sorgente → percorso → sink, trigger concreto, CWE e categoria OWASP Top 10 sia nell'edizione 2021 sia nella 2025.
 - **Security hotspot** (da revisionare): codice sensibile (crypto, random, cookie, CORS, regex, deserializzazione, esecuzione di processi, permessi, log…) che riceve sempre uno stato `safe`, `to-fix`, `to-review` o `accepted`.
 
 Il report si chiude con un **quality gate** (quello del progetto se esiste, altrimenti uno predefinito) e funziona sia sull'intero repository sia solo sul codice nuovo di una PR. Lo script [`dependency_graph.py`](skills/smell-and-security-check/scripts/dependency_graph.py) (solo libreria standard, sola lettura) costruisce il grafo delle dipendenze interne per 11 linguaggi e riporta cicli, fan-in/fan-out, instabilità, hub e, con `--layers`, le violazioni dei layer; `--fail-on-cycles` lo rende utilizzabile in CI.
