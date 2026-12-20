@@ -6,11 +6,11 @@ This extends `report-format.md` (same conventions: paths relative to the reposit
 
 Use the project's gate if it has one (Sonar quality gate, CI thresholds, documented policy) and say so. Otherwise:
 
-| Result | Conditions (any one is enough for FAIL; all must hold for PASS) |
+| Result | First matching row wins within scope |
 |---|---|
-| **FAIL** | an open security issue with severity `critical` or `high` · a `high`-priority hotspot with status `to-fix` · a hard-coded credential · an architectural smell rated `high` · in diff mode: a **new** dependency cycle or layer violation, or a new code smell rated `high` |
-| **PASS WITH CONDITIONS** | no FAIL condition, but: `medium` security issues, hotspots still `to-review`, `medium` architectural smells, or more than 5 new `medium` code smells |
-| **PASS** | no open security issue above `low`, every hotspot reviewed (`safe` / `accepted`), no new architectural smell, code smells only `low` or accepted |
+| **FAIL** | an open security issue with severity `critical` or `high` · a `high`-priority hotspot with status `to-fix` · a hard-coded credential · an architectural smell rated `high` or `critical` · in diff mode: a **new** dependency cycle or layer violation, or a new code smell rated `high` or `critical` |
+| **PASS WITH CONDITIONS** | Any remaining open issue or smell rated `medium` or higher, a hotspot still `to-review` or `to-fix`, or an incomplete requested check |
+| **PASS** | Otherwise. Document accepted exceptions and their rationale. |
 
 The gate judges what is in scope: in diff mode, pre-existing items do not fail the gate (list them separately).
 

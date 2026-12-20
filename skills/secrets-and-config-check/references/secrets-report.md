@@ -45,10 +45,13 @@ Extends `report-format.md`: same Summary, limits and next steps; findings are sp
 ```
 
 ## Default gate
+
+Apply the first matching row within the requested scope. Disclose incomplete checks even when another finding already fails the gate.
+
 | Verdict | When |
 |---|---|
-| **FAIL** | Any real secret (`likely` or `confirmed`) in tracked files, a built artifact or the scanned history that is not yet rotated; any `critical`/`high` configuration item effective in production; in diff mode, any new secret, even a test one that reaches a real system. |
-| **PASS WITH CONDITIONS** | Only `medium` configuration items; unsure secrets waiting for an owner's answer; rotated secrets still in history; settings whose production value is outside the repository (`possible`). List each condition with its owner. |
+| **FAIL** | Any real secret (`likely` or `confirmed`) in tracked files, a built artifact or the scanned history that is not yet rotated; any `critical`/`high` configuration item effective in production; in diff mode, any new real secret, including a test credential that reaches a real system. |
+| **PASS WITH CONDITIONS** | Incomplete requested scans, including missing history or excluded in-scope files, or `medium` configuration items; unsure secrets waiting for an owner's answer; rotated secrets still in history; settings whose production value is outside the repository (`possible`). List each condition with its owner. |
 | **PASS** | Nothing above. Still list the "not secrets" you reviewed. |
 
 ## Masking rule

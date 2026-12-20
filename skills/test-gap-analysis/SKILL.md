@@ -1,6 +1,6 @@
 ---
 name: test-gap-analysis
-description: Find untested and weakly tested code in any programming language, rank the gaps by risk, propose or write the missing tests in the project's own framework and style, and verify with a coverage run that the new tests cover their target and fail when the behaviour breaks. Use when asked what is not tested, to find missing tests, raise or check test coverage, review the tests of a pull request, add tests to legacy code, or read a coverage report (LCOV, Cobertura, JaCoCo, Clover, Go coverprofile, coverage.py, Istanbul, SimpleCov).
+description: Assess coverage reports, weak assertions and missing tests for a module or change. Use to identify gaps, propose test cases or add tests when requested.
 ---
 
 # Test gap analysis
@@ -12,6 +12,7 @@ Related skills: a behaviour that looks wrong while you write its test goes to **
 ## Workflow
 
 ### 1. Fix the scope and the mode
+For analysis or proposals, keep the checkout unchanged, use supplied reports or a disposable copy, skip step 8 and mark verification pending. Only add tests when requested.
 - **Diff / PR mode**: the changed lines and the code they touch. Question: is every new or changed behaviour tested? This is the default for a PR or a branch.
 - **Module / full mode**: a file, package or repository. For a large repository, start from the riskiest modules (step 5) and say what you covered.
 - Note the project's own target if it has one (coverage threshold in CI, `fail_under`, `coverageThreshold`, JaCoCo rules, Sonar gate) and use it instead of generic numbers.
@@ -23,7 +24,7 @@ Related skills: a behaviour that looks wrong while you write its test goes to **
 
 ### 3. Measure
 - Run the tests with coverage, with branch coverage on where the tool supports it. Commands and report formats per language are in `references/coverage-tools.md`. Do not install heavy toolchains, change CI, or run tests that touch real external services without asking.
-- Read the report with `python3 scripts/coverage_gaps.py <report> [--source <src-dir>]` (stdlib only, read-only). It auto-detects LCOV, Cobertura, JaCoCo, Clover, Go coverprofile, coverage.py JSON, Istanbul and SimpleCov, and prints uncovered line ranges and partial branches per file, most missing first. `--source` also lists files that no test ever loads, which many tools leave out of the report. In diff mode add `--diff <base-ref>` (e.g. `origin/main`) to measure **diff coverage** of the changed lines only. With `--fail-under`, exit 1 means measured coverage below the threshold and exit 2 means incomplete data or an error. Check unreported_files, and treat null line_pct as unmeasured even when a documentation-only diff exits successfully. Save `--json` output as the baseline for step 8.
+- Read the report with `python3 scripts/coverage_gaps.py <report> [--source <src-dir>]` (stdlib only, read-only). It auto-detects LCOV, Cobertura, JaCoCo, Clover, Go coverprofile, coverage.py JSON, Istanbul and SimpleCov, and prints uncovered line ranges and partial branches per file, most missing first. `--source` also lists files absent from the report, which many tools leave out of the report. For a PR use a clean checkout of the head and pass `--diff <sha>` with the result of `git merge-base <base> HEAD`. For a direct working tree comparison pass `--diff <base-ref>` to measure **diff coverage** of the changed lines only. With `--fail-under`, exit 1 means measured coverage below the threshold and exit 2 means incomplete data or an error. Check unreported_files, and treat null line_pct as unmeasured even when a documentation-only diff exits successfully. Save `--json` output as the baseline for step 8.
 - If coverage cannot be run (no toolchain, broken build, missing services), say why and fall back to a **static map**: for each public function, class, endpoint or command in scope, search the test tree for references (`rg -n '\bname\b' <test-dirs>`). Mark the result *estimated* in the report, since a reference is not execution.
 
 ### 4. Look past line coverage
@@ -52,7 +53,7 @@ For each gap worth closing, design the test from the **contract** (docs, types, 
 ### 8. Verify
 - The new tests pass, and pass again on a second run (and on a third run for anything with time, concurrency or I/O).
 - Re-run coverage and compare with the baseline: `python3 scripts/coverage_gaps.py <new-report> --compare baseline.json`. Every target line or branch you claimed must now be covered; say which ones still are not.
-- Each new test **fails when the behaviour breaks**: temporarily break the line it guards (invert a condition, change a boundary, return early), run the test, see it fail, then restore the code and confirm it is unchanged (`git diff` shows only test files). A mutation tool does the same job automatically.
+- Check that each new test fails when behaviour breaks. Mutate only an isolated copy containing the current changes and proposed tests. Run the targeted test before and after the mutation and verify the failure reason. If isolation is unavailable, report mutation testing as pending. Never restore or overwrite the user's files to undo a mutation.
 - Run the project's linter and type checker on the new test files. Report the exact commands and results; if something could not be run, say so.
 
 ### 9. Report

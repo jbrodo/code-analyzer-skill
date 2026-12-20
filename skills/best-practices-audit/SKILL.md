@@ -1,6 +1,6 @@
 ---
 name: best-practices-audit
-description: Audit a codebase, module or change in any programming language against coding best practices and the project's own standards (design principles, error handling, security, testing, readability, tooling, documentation, observability), and produce a scored checklist with evidence and a prioritized improvement plan. Use when asked whether code follows best practices, clean code, conventions or standards, or for a code quality or maturity assessment.
+description: Assess conformance to project standards and engineering best practices. Use for an evidence-based scorecard, maturity assessment or prioritized compliance checklist.
 ---
 
 # Best-practices audit
@@ -24,10 +24,13 @@ Prefer numbers and tool output over impressions (commands in `references/audit-c
 - Repository hygiene: CI, README, lock files, secrets scanning, `.gitignore`.
 
 ### 3. Assess each category
-Go through the categories in `references/audit-checklist.md`. For each check record **Pass / Partial / Fail / N/A**, the evidence (`path:line`, metric, tool output) and, for Partial/Fail, a concrete remediation. Sample representative files for large codebases (entry points, core domain, most-changed files) and say which you sampled.
+Go through the categories in `references/audit-checklist.md`. For each check record **Pass / Partial / Fail / N/A / Unassessed**, the evidence (`path:line`, metric, tool output) and, for Partial/Fail, a concrete remediation. Sample representative files for large codebases (entry points, core domain, most-changed files) and say which you sampled.
 
 ### 4. Score
-Per category: Pass = 2, Partial = 1, Fail = 0, N/A excluded; category score = points / max × 100. Overall = weighted average (default weights in the checklist; security and correctness-related categories weigh more). Map to a maturity level: **≥ 85 Strong · 70–84 Good · 50–69 Needs work · < 50 At risk**. Scores are a summary; the evidence matters more.
+- Use the default weights from `references/audit-checklist.md` unless the project specifies others. Distinguish N/A (outside scope) from Unassessed (missing evidence).
+- For each category with assessed checks, compute 100 × (2 × Pass + Partial) / (2 × (Pass + Partial + Fail)). Leave categories without assessed checks unscored.
+- Divide the weighted sum of category scores by the sum of scored weights. Show scored, applicable and total weights. If scored weight is zero, omit the score and maturity level. Mark any assessment with missing evidence provisional.
+- Use the unrounded overall score for maturity (≥85 Strong, ≥70 Good, ≥50 Needs work, otherwise At risk).
 
 ### 5. Prioritize
 Rank remediations by impact ÷ effort. Quick wins (configuration, enabling a linter rule, adding CI step) come first; large refactors get a phased plan. Each item: what, where, why it matters, effort (S/M/L), and the check it fixes.
@@ -41,9 +44,11 @@ Rank remediations by impact ÷ effort. Quick wins (configuration, enabling a lin
 **Scope:** …   **Baseline:** project rules + <language guides> + principles   **Evidence:** <tools run, files sampled>
 
 ## Scorecard
+Weight <scored>/<applicable>/<total>. List N/A categories and unassessed checks with reasons.
+
 | Category | Score | Pass | Partial | Fail | Key evidence |
 |---|---|---|---|---|---|
-| Security | 62 | 5 | 2 | 2 | `api/users.py:41` string-built SQL |
+| Security | 66.7 | 5 | 2 | 2 | `api/users.py:41` string-built SQL |
 | … | | | | | |
 | **Overall** | **71 – Good** | | | | |
 

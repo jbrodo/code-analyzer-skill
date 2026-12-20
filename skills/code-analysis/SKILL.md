@@ -1,13 +1,13 @@
 ---
 name: code-analysis
-description: Analyze source code in any programming language to find bugs, security vulnerabilities, reliability, performance and maintainability problems, and report them with severity, evidence and suggested fixes. Use when asked to review, analyze, audit or check code, a file, a diff, a pull request or a whole repository for problems.
+description: Find defects in a file, module, diff or repository and explain impact, evidence and suggested fixes. Use for general code review. For PR reviews and merge decisions prefer pr-review.
 ---
 
 # Code analysis
 
 Find real defects in code of any language and report them so a person (or another skill) can act on them. Accuracy beats volume: every finding needs evidence and a location.
 
-Related skills: hand confirmed findings to **fix-implementation**; when the user brings a symptom (error, crash, failing test) use **root-cause-analysis**; for conformance to standards use **best-practices-audit**.
+Use the requested outcome to choose scope. A general PR review or merge verdict belongs to **pr-review**. For a specific symptom use **root-cause-analysis**, for a standards scorecard use **best-practices-audit**, and for an implementation request use **fix-implementation**. When only this skill is installed, deliver the requested analysis directly and state any limits. Suggestions alone do not authorize edits.
 
 ## Workflow
 

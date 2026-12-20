@@ -1,6 +1,6 @@
 ---
 name: smell-and-security-check
-description: Validate code in any programming language for code smells, architectural smells (dependency cycles, layer violations, hub and god components, unstable dependencies), security issues (exploitable vulnerabilities) and security hotspots (security-sensitive code that needs a human review), and return a quality gate verdict with evidence for each item. Use when asked to check or validate code smells, architecture smells, technical debt, vulnerabilities or security hotspots, or for a SonarQube-style quality or security gate on a file, diff, pull request or repository.
+description: Assess code smells, dependency cycles, layer violations and application security hotspots. Use for architectural or code-level security review and Sonar-style quality gates.
 ---
 
 # Smell and security check
@@ -45,7 +45,7 @@ Use `references/security-issues.md` and `references/security-hotspots.md`.
 - Never call something a vulnerability without a trigger, and never leave a hotspot without a status.
 
 ### 7. Apply the quality gate
-Unless the project defines its own gate, use the default gate in `references/validation-report.md`. In short, the gate **fails** with any open `critical`/`high` security issue, any high-priority hotspot still `to-fix`, a `high` architectural smell, or a new dependency cycle or layer violation (diff mode); it **passes with conditions** when only `medium` items or `to-review` hotspots remain. Report the gate result and the conditions that drove it.
+Use the project's documented gate when available. Otherwise apply the first matching row in `references/validation-report.md`. Report one verdict, its decisive evidence and any incomplete checks.
 
 ### 8. Report
 Use `references/validation-report.md` (it extends `references/report-format.md`). Number items by family: `CS1…` code smells, `AS1…` architectural smells, `SI1…` security issues, `SH1…` hotspots. Every item has a location with a line number, evidence, impact and the action (refactor, restructure, fix, or the review answer). End with "Not checked / limits" and at most 5 next steps.

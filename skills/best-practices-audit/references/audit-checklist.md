@@ -1,6 +1,6 @@
 # Audit checklist
 
-Mark each check Pass / Partial / Fail / N/A with evidence. Default category weights in brackets (sum 100); adjust to the project and say so.
+Mark each check Pass / Partial / Fail / N/A / Unassessed with evidence. Default category weights in brackets (sum 100); adjust to the project and say so.
 
 ## 1. Correctness & robustness [15]
 - [ ] Inputs validated at trust boundaries (API, CLI, files, messages).

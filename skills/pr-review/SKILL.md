@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: Review only the diff of a pull request, merge request or branch in any programming language and flag the risks of merging it - behaviour changes, breaking API, schema or config contracts, unsafe migrations, security regressions, concurrency and error-handling mistakes, dependency changes, missing or weakened tests, and deploy or rollback hazards - with a merge verdict and line-anchored comments. Use when asked to review a PR or MR, check a diff or branch before merge, decide if a change is safe to merge, or write review comments.
+description: Review a pull request, merge request or branch for introduced risks. Use for general PR reviews, merge decisions and line-anchored review comments. For a single requested check such as coverage, use that specialist directly.
 ---
 
 # PR review
@@ -8,6 +8,8 @@ description: Review only the diff of a pull request, merge request or branch in 
 Review **what the pull request changes** and tell the author and the reviewer what could go wrong after merge. The unit of work is the diff: every comment points to a changed line or to code the change breaks. Give a merge verdict, not a general audit.
 
 Related skills: a whole-repository or module review is **code-analysis**; a SonarQube-style quality or security gate is **smell-and-security-check**; applying the requested changes is **fix-implementation**; a regression already seen in production is **root-cause-analysis**.
+
+For a merge decision, keep one review verdict. Use specialist evidence where relevant and explain whether it changes the merge risk. A request limited to a specialist check needs only that check.
 
 ## Workflow
 
@@ -35,7 +37,7 @@ For every changed file, riskiest first:
 Go through `references/risk-checklist.md` for the areas the diff touches. The categories are: behaviour change and intent · contracts and compatibility (API, schema, events, config, CLI, files) · data and migrations · security · concurrency and async · error handling and resilience · performance at scale · dependencies and supply chain · tests · deploy, rollout and rollback · observability · scope and hygiene. Every category is a question with what evidence answers it.
 
 ### 5. Run what is cheap
-If you have the repository: run the project's tests for the touched modules, the type checker and the linter on the changed files (commands from `detect_stack.py`, the CI workflow or package scripts). Check out the PR head in a separate worktree (`git worktree add /tmp/pr-<n> <head-sha>`) rather than switching the user's branch. Never run migrations against a real database, deploy, or call production services. Say exactly what you ran; if nothing, write "static reading only".
+If you have the repository: run the project's tests for the touched modules, the type checker and the linter on the changed files (commands from `detect_stack.py`, the CI workflow or package scripts). For local checks use a unique temporary worktree at the PR head (`git worktree add --detach <fresh-path> <head-sha>`). On exit remove only the clean worktree created for this review with `git worktree remove <fresh-path>`. If cleanup fails, report the path and preserve changes. Never run migrations against a real database, deploy, or call production services. Say exactly what you ran; if nothing, write "static reading only".
 
 ### 6. Validate every finding
 - Look for the guard before reporting: a caller's validation, a framework default, a feature flag that keeps the path off, a test that already covers the case, a later commit in the same PR.
@@ -44,9 +46,9 @@ If you have the repository: run the project's tests for the touched modules, the
 - Keep **introduced** risks apart from **pre-existing** ones the diff only touches; report pre-existing ones only if `high`+ and in a separate list. Pre-existing problems never block the merge.
 
 ### 7. Give the verdict and write the review
-Use `references/review-report.md` (it extends `references/report-format.md`). Verdict:
+Use `references/review-report.md` (it extends `references/report-format.md`). Apply the first matching verdict to introduced risks only.
 - **BLOCK**: any `critical` or `high` introduced finding with `likely` or `confirmed` confidence, a breaking change without a migration path, an irreversible migration without a plan, or deleted tests that covered behaviour still present.
-- **MERGE AFTER CHANGES**: `medium` findings, `high` findings that are only `possible` (until answered), or open questions the author must answer.
+- **MERGE AFTER CHANGES**: `medium` findings, `critical` or `high` findings that are only `possible` (until answered), or open questions the author must answer.
 - **MERGE**: only `low`/`info` comments or none.
 
 Each comment is anchored to a path and a line **of the new file** (or of the old file for deleted lines), says what breaks and for whom, and proposes the change, as a suggestion block when it is small. Put questions to the author as questions, not as findings. Mention what is good in the PR in one line when it helps the author keep it.

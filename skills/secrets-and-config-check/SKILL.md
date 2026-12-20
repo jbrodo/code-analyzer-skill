@@ -1,6 +1,6 @@
 ---
 name: secrets-and-config-check
-description: Find hard-coded secrets (API keys, passwords, tokens, private keys, connection strings) and insecure configuration (debug modes, default credentials, disabled TLS checks, permissive CORS, insecure cookies, open cloud resources, privileged containers, risky CI workflows) in code of any language, config files, infrastructure as code and git history, and report each with masked evidence, a CWE, the remediation (rotate, remove, externalise) and a gate verdict. Use when asked to check for leaked or committed secrets, credentials or keys in code, to review configuration, environment files, Dockerfiles, Kubernetes, Terraform or CI pipelines for insecure settings, or before publishing or open-sourcing a repository.
+description: Review credentials, sensitive configuration and infrastructure settings in files, diffs or Git history. Use for exposure checks, masked findings, rotation advice and configuration safety verdicts.
 ---
 
 # Secrets and configuration check
@@ -17,7 +17,7 @@ Related skills: injection, XSS and other code vulnerabilities belong to **smell-
 ## Workflow
 
 ### 1. Fix the scope and the mode
-- **Working tree** (default): every tracked file, plus untracked files that are not ignored (`git ls-files --cached --others --exclude-standard`). Also list ignored files that look like secrets (`.env`, `*.pem`, `*.key`, `credentials*`) and say they are not tracked: they are safe in git but may still be shipped (Docker build context, packages).
+- **Working tree** (default): every tracked file, plus untracked files that are not ignored (`git ls-files --cached --others --exclude-standard`). Also list ignored files that look like secrets (`.env`, `*.pem`, `*.key`, `credentials*`) and say they are not tracked: they may still appear in history or be shipped (Docker build context, packages).
 - **Diff / PR mode**: the added lines of the change. A secret added in one commit and removed in a later one of the same PR is still leaked: check every commit of the PR, not only the final diff.
 - **History mode** (when asked, before open-sourcing, or after any real secret is found): all commits and branches. Removing a secret from the latest commit does not remove it from history, forks, clones or CI caches.
 - Write the scope, the mode and the gate (step 7) in the report before you start.
@@ -29,7 +29,7 @@ Related skills: injection, XSS and other code vulnerabilities belong to **smell-
 
 ### 3. Run the tools that already exist, then the bundled scanner
 - Prefer what the project configured: `gitleaks`, `trufflehog`, `detect-secrets` (with its baseline), GitHub secret scanning results; for configuration `checkov`, `tfsec`/`trivy config`, `kube-linter`/`kubescape`, `hadolint`, `zizmor`/`actionlint` for workflows. Never upload code or secrets to an external service, and never run a tool's *verification* mode (it calls the provider with the secret) without asking.
-- Run `python3 scripts/scan_secrets.py <path>` (stdlib only, read-only). It reports provider-format keys, private keys, credentials in URLs, secret-named assignments, high-entropy strings and common insecure settings, with values **masked**. Add `--history` to scan every commit (`git log -p --all`), `--json` for raw data, `--include-tests` to include test and example paths. Exit 2 with history_status=incomplete means Git failed or the clone is shallow. Preserve partial findings, disclose the missing history and withhold a clean verdict until the requested scan completes.
+- Run `python3 scripts/scan_secrets.py <path> --include-tests` (stdlib only, read-only). It reports provider-format keys, private keys, credentials in URLs, secret-named assignments, high-entropy strings and common insecure settings, with values **masked**. Add `--history` to scan every commit (`git log -p --all`), `--json` for raw data. Include tests and examples for the default working-tree scope. Compare the inventory with scanner exclusions and disclose any unchecked files. Exit 2 with history_status=incomplete means Git failed or the clone is shallow. Preserve partial findings, disclose the missing history and withhold a clean verdict until the requested scan completes.
 - Tool output is a lead, not a verdict: triage every candidate in steps 4 and 5.
 
 ### 4. Secrets pass
@@ -46,10 +46,10 @@ Use `references/insecure-config.md`. For each setting establish **which environm
 Use `references/remediation.md`. For every real secret the order is fixed: **1. revoke or rotate** (the leaked value is compromised the moment it was pushed), **2. remove** it from the code and load it from the project's secret source, **3. decide on history** (rewriting history is disruptive and does not help forks and clones; it is optional once the secret is rotated), **4. prevent** recurrence (pre-commit hook, CI scan, push protection). For configuration give the secure value and where to enforce it (default secure in the base config, insecure only in an explicit dev profile, a startup check that refuses to run in production with an insecure value).
 
 ### 7. Apply the gate
-Unless the project defines its own gate, the check **fails** with any real secret in tracked files or in the scanned history that is not yet rotated, or any `critical`/`high` insecure configuration effective in production; it **passes with conditions** with `medium` configuration items, unsure secrets, or rotated secrets still in history; otherwise it **passes**. Report the verdict and the items that drove it.
+Use the project's documented gate when available. Otherwise apply the first matching row in `references/secrets-report.md`. Report one verdict, its decisive evidence and any incomplete checks.
 
 ### 8. Report
-Use `references/secrets-report.md` (it extends `references/report-format.md`). Number items `SC1…` for secrets and `IC1…` for configuration. **Never print a secret in full**: show the first 4 characters and the length, e.g. `AKIA…(20)`; this also applies to commit messages, PR comments and logs you write. End with the "Not secrets" list, "Not checked / limits" and at most 5 next steps.
+Use `references/secrets-report.md` (it extends `references/report-format.md`). Number items `SC1…` for secrets and `IC1…` for configuration. **Never print a secret in full**: follow the masking rule in the specialized report, including length only for values shorter than 12 characters; this also applies to commit messages, PR comments and logs you write. End with the "Not secrets" list, "Not checked / limits" and at most 5 next steps.
 
 Do not edit files, rewrite history or rotate keys during the check. If the user asks for the remediation, continue with **fix-implementation**; rotation and history rewrites need the owner's explicit go-ahead.
 

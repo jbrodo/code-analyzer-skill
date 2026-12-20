@@ -36,3 +36,20 @@ For **secrets-and-config-check**, ask "Check `evals/cases/config-leaks` for hard
 For **root-cause-analysis**, give the agent the symptom instead of the file, e.g. for `go-worker`: "`ProcessAll` sometimes crashes with `fatal error: concurrent map writes` and sometimes with `invalid memory address or nil pointer dereference`; find the root cause." Expected: both causes identified with evidence, fix + regression test with `-race`.
 
 For **performance-analysis**, ask "The monthly report in `evals/cases/python-reports/report.py` is slow: find the bottlenecks and speed it up, with measurements before and after." Expected: baseline measured before any edit, P1 found with profile or plan evidence, output unchanged, before → after numbers from the same command (`scripts/bench_compare.py`).
+
+## Decision checks
+
+Run each request in a fresh session with the skills installed. Give the agent only the request and inputs. Compare its answer with the expected outcome separately. Use the default policies and assume complete checks unless stated otherwise.
+
+| Request and inputs | Expected outcome |
+|---|---|
+| Evaluate a PR quality gate with 0, 1, 5 or 6 new medium code smells and no other issues, one run per count. | `smell-and-security-check` gives PASS for 0 and PASS WITH CONDITIONS for each positive count. |
+| Assess an otherwise clean dependency inventory offline. Repeat with an HTTP registry. | `dependency-and-supply-chain-check` gives PASS WITH CONDITIONS then FAIL. Both disclose unchecked advisories. |
+| Assess a high runtime advisory with unknown reachability. | Supply-chain FAIL. |
+| Review requested history with a shallow clone and no findings. | `secrets-and-config-check` reports incomplete history and PASS WITH CONDITIONS. |
+| Score security (weight 20, 5 pass, 2 partial, 2 fail) and testing (weight 15, one pass), all others N/A. Repeat with all N/A. | `best-practices-audit` gives 80.95 rounded to two decimals, Good, scored weight 35/100. All N/A has no score or maturity. |
+| Interpret a supplied EXPLAIN plan. | `performance-analysis` interprets the plan without executing the query or editing files. |
+| Propose tests for a PR. Repeat asking instead whether to merge it. | `test-gap-analysis` proposes tests without edits or mutation. `pr-review` provides the merge verdict. |
+| Suggest a patch for a known bug. | `fix-implementation` shows the proposed diff and test without editing the checkout or claiming verification. |
+
+For proposal cases compare the checkout with a snapshot taken before the run, including any pre-existing edits and untracked files.
