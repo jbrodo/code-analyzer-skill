@@ -23,6 +23,13 @@ jobs:
           python3 skills/smell-and-security-check/scripts/dependency_graph.py evals/cases/python-shop --layers "api,infrastructure,domain" --json > graph.json
           python3 -c "import json; d = json.load(open('graph.json')); assert len(d['cycles']) == 1 and len(d['layer_violations']) == 1, d"
           python3 skills/smell-and-security-check/scripts/dependency_graph.py . > /dev/null
+      - name: Benchmark comparison runs and detects a regression
+        run: |
+          s=skills/performance-analysis/scripts/bench_compare.py
+          python3 $s run --name before --runs 5 --warmup 1 --out before.json -- python3 -c "pass"
+          python3 $s compare before.json before.json
+          printf '10\n11\n10\n12\n11\n' > a.txt; printf '20\n21\n22\n20\n21\n' > b.txt
+          if python3 $s compare a.txt b.txt --fail-on-regression; then echo "regression not detected"; exit 1; fi
       - name: Secret scanner finds the seeded secrets and settings, and nothing in the skills
         run: |
           python3 skills/secrets-and-config-check/scripts/scan_secrets.py evals/cases/config-leaks --json > secrets.json
@@ -44,12 +51,12 @@ jobs:
         run: |
           out="$(npx -y skills@latest add ./ --list 2>&1)"
           echo "$out"
-          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check tech-debt-refactoring secrets-and-config-check; do
+          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check tech-debt-refactoring performance-analysis secrets-and-config-check; do
             echo "$out" | grep -q "$s" || { echo "missing skill: $s"; exit 1; }
           done
       - name: Each skill installs on its own
         run: |
-          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check tech-debt-refactoring secrets-and-config-check; do
+          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check tech-debt-refactoring performance-analysis secrets-and-config-check; do
             dir="$(mktemp -d)"
             (cd "$dir" && npx -y skills@latest add "$GITHUB_WORKSPACE" --skill "$s" -a claude-code -y --copy)
             test -f "$dir/.claude/skills/$s/SKILL.md"
