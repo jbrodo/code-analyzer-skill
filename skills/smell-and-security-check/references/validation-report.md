@@ -32,7 +32,7 @@ The gate judges what is in scope: in diff mode, pre-existing items do not fail t
 | Code smells | 0 | 0 | 3 | 5 | 5 low omitted |
 
 ## Security issues
-### SI1 — <title> · <severity> · <confidence> · CWE-<id> · OWASP <Axx>
+### SI1 — <title> · <severity> · <confidence> · CWE-<id> · OWASP <Axx>:2021 / <Axx>:2025
 - **Where:** `path:line` (function)
 - **Source → sink:** `<source path:line>` → `<hop path:line>` → `<sink path:line>`
 - **Trigger:** <concrete input and result>

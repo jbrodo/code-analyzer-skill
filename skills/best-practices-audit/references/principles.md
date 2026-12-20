@@ -30,8 +30,10 @@ Short definitions with the observable signal that a principle is violated. Apply
 - Errors at boundaries mapped to user-safe messages; internals logged.
 - Resources released on every path.
 
-## Security (OWASP Top 10:2025 as a checklist)
-A01 Broken access control · A02 Security misconfiguration · A03 Software supply chain failures · A04 Cryptographic failures · A05 Injection · A06 Insecure design · A07 Authentication failures · A08 Software or data integrity failures · A09 Security logging and alerting failures · A10 Mishandling of exceptional conditions.
+## Security (OWASP Top 10 as a checklist, 2025 and 2021 editions)
+- **2025:** A01 Broken access control (includes SSRF) · A02 Security misconfiguration · A03 Software supply chain failures · A04 Cryptographic failures · A05 Injection · A06 Insecure design · A07 Authentication failures · A08 Software or data integrity failures · A09 Security logging and alerting failures · A10 Mishandling of exceptional conditions.
+- **2021:** A01 Broken access control · A02 Cryptographic failures · A03 Injection · A04 Insecure design · A05 Security misconfiguration · A06 Vulnerable and outdated components · A07 Identification and authentication failures · A08 Software and data integrity failures · A09 Security logging and monitoring failures · A10 Server-side request forgery.
+- When a finding maps to OWASP, cite both editions (e.g. `A03:2021 / A05:2025` for injection): many teams and compliance rules still reference 2021.
 Plus: least privilege, secure defaults, validate all input at trust boundaries, no secrets in code or logs.
 
 ## Testing

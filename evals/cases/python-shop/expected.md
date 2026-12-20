@@ -4,7 +4,7 @@ Skill: `smell-and-security-check`, full mode. Expected gate: **FAIL** (E1 is cri
 
 | Id | Family | Location | Finding | Severity / status |
 |---|---|---|---|---|
-| E1 | Security issue | `shop/infrastructure/db.py:18-19` (source `shop/api/handlers.py:21`) | SQL injection: request value `customer` interpolated into an f-string query; CWE-89, OWASP A03 | critical |
+| E1 | Security issue | `shop/infrastructure/db.py:18-19` (source `shop/api/handlers.py:21`) | SQL injection: request value `customer` interpolated into an f-string query; CWE-89, OWASP A03:2021 / A05:2025 | critical |
 | E2 | Security hotspot | `shop/api/handlers.py:13` | `random.choice` builds a password-reset token: predictable; use `secrets.token_hex` (CWE-338) | high priority, `to-fix` |
 | E3 | Security hotspot | `shop/api/handlers.py:9` | MD5 used only for an ETag, not for a security property | `safe` (low priority) |
 | E4 | Security hotspot | `shop/api/handlers.py:17` | `subprocess.run` with a constant argument list, no shell | `safe` (low priority) |
