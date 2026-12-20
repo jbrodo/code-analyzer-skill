@@ -29,6 +29,7 @@ import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path
+from typing import TypedDict
 
 SKIP_DIRS = {
     ".git", ".hg", ".svn", "node_modules", "vendor", "dist", "build", "out",
@@ -150,6 +151,22 @@ def percentile_ranks(values: list[float]) -> list[float]:
     return [pos.get(v, 0.0) for v in values]
 
 
+class DebtRow(TypedDict):
+    path: str
+    test: bool
+    loc: int
+    branches: int
+    todo: int
+    suppression: int
+    deprecated: int
+    commits: int
+    churned_lines: int
+    authors: int
+    churn_rank: float
+    complexity_rank: float
+    score: float
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("path", nargs="?", default=".")
@@ -168,13 +185,16 @@ def main() -> int:
     files = walk(root, args.max_files, args.exclude)
     history, status = churn(root, args.since)
     is_git = status != "unavailable"
-    rows = []
+    rows: list[DebtRow] = []
     for f in files:
         rel = f.relative_to(root).as_posix()
         m = measure(f)
         h = history.get(rel, {"commits": 0, "lines": 0, "authors": set()})
         rows.append({
-            "path": rel, "test": bool(TEST_RE.search(rel)), **m,
+            "path": rel, "test": bool(TEST_RE.search(rel)),
+            "loc": m["loc"], "branches": m["branches"], "todo": m["todo"],
+            "suppression": m["suppression"], "deprecated": m["deprecated"],
+            "churn_rank": 0.0, "complexity_rank": 0.0, "score": 0.0,
             "commits": h["commits"], "churned_lines": h["lines"], "authors": len(h["authors"]),
         })
 

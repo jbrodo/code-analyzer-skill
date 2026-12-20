@@ -100,7 +100,7 @@ MANIFEST_SUFFIXES = {
 
 # config file -> tool name
 TOOL_CONFIGS = {
-    "ruff.toml": "ruff", ".ruff.toml": "ruff", "mypy.ini": "mypy",
+    "ruff.toml": "ruff", ".ruff.toml": "ruff", "ty.toml": "ty",
     ".flake8": "flake8", ".pylintrc": "pylint", "pylintrc": "pylint",
     "pytest.ini": "pytest", "tox.ini": "tox", ".bandit": "bandit",
     "pyrightconfig.json": "pyright",
@@ -138,7 +138,7 @@ CI_PATHS = [
 COMMANDS = {
     "python": {
         "lint": ["ruff check .", "pylint <pkg>"],
-        "types": ["mypy .", "pyright"],
+        "types": ["ty check"],
         "test": ["pytest -q"],
         "security": ["bandit -r . -q", "pip-audit"],
     },
@@ -302,8 +302,8 @@ def _pyproject_tools(path: Path) -> set[str]:
         text = path.read_text(encoding="utf-8", errors="ignore")[:200_000]
     except OSError:
         return found
-    for tool in ("ruff", "mypy", "pytest", "black", "isort", "pylint", "pyright", "bandit", "coverage"):
-        if f"[tool.{tool}" in text:
+    for tool in ("ruff", "ty", "pytest", "black", "isort", "pylint", "pyright", "bandit", "coverage"):
+        if f"[tool.{tool}]" in text or f"[tool.{tool}." in text:
             found.add(tool)
     return found
 

@@ -91,7 +91,7 @@ def score(rows, answers, reviews=None):
             errors.append(key)
         for group in ("all", r["group"], r["kind"]):
             totals.setdefault(group, Counter()).update(counts)
-    report = {}
+    report: dict[str, dict[str, int | float | None]] = {}
     for group, c in totals.items():
         report[group] = dict(c)
         for metric, num, den in [("accuracy", "routed", "tasks"), ("recall", "matched", "expected"),

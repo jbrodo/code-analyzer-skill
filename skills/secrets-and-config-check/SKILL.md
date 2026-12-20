@@ -5,6 +5,8 @@ description: Review credentials, sensitive configuration and infrastructure sett
 
 # Secrets and configuration check
 
+Before reading any candidate file, diff or history, keep raw values out of tool output as well as the final answer. Start with filenames and the bundled scanner. Never print raw source, matching lines, environment dumps or patches from sensitive files. For context, process locally and emit only allowlisted metadata (line numbers, key names, call names, boolean checks). Avoid regex substitutions over whole lines, which can miss multiline values and URL fallbacks. If safe inspection is unavailable, state the gap.
+
 Find two families of problems and say what to do about each:
 
 | Family | Question it answers | Action it asks for | Catalog |
@@ -42,7 +44,11 @@ Severity from `references/severity-rubric.md`: a real secret that reaches git is
 ### 5. Insecure configuration pass
 Use `references/insecure-config.md`. For each setting establish **which environment it applies to**: a `DEBUG=True` in a dev-only profile is not a finding; the same value as the default that production inherits is. Look for the override before reporting (environment variable, profile, Helm values per environment, Terraform variables). Every item names the file and line, the setting, its effective value in production (or why you could not tell), the CWE and the secure value.
 
+For every container inspect the final runtime stage, its last USER, the base image default and any deployed user override. Report explicit root or likely inherited root with evidence and confidence. Missing USER alone leaves the base user unverified. Recommend a non-root UID and verify effective runtime identity. Include this check even when credentials already fail the gate.
+
 ### 6. Remediation
+Lead each credential action with immediate revocation or rotation. Do not delay revocation until another repair is complete. Protect the replacement before deployment. State explicitly in the report that deleting a value from the working tree leaves it in Git history, even when history was unavailable.
+
 Use `references/remediation.md`. For every real secret the order is fixed: **1. revoke or rotate** (the leaked value is compromised the moment it was pushed), **2. remove** it from the code and load it from the project's secret source, **3. decide on history** (rewriting history is disruptive and does not help forks and clones; it is optional once the secret is rotated), **4. prevent** recurrence (pre-commit hook, CI scan, push protection). For configuration give the secure value and where to enforce it (default secure in the base config, insecure only in an explicit dev profile, a startup check that refuses to run in production with an insecure value).
 
 ### 7. Apply the gate

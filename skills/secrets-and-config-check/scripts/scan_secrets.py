@@ -198,7 +198,7 @@ class Scanner:
         spans: list[tuple[int, int]] = []
 
         def add(kind, rid, desc, sev, value, start=None, end=None, cwe=None):
-            if start is not None:
+            if start is not None and end is not None:
                 if any(s <= start < e for s, e in spans):
                     return
                 spans.append((start, end))
@@ -272,6 +272,31 @@ def is_env_like(name: str) -> bool:
         (".env", ".properties", ".ini", ".cfg", ".conf", ".sh", ".dockerfile")))
 
 
+def runtime_user_check(text: str) -> dict | None:
+    """Only report evidence from the final stage. Never emit instruction arguments."""
+    stage = user_line = 0
+    user = None
+    for n, line in enumerate(text.splitlines(), 1):
+        parts = line.split()
+        if len(parts) < 2:
+            continue
+        if parts[0].upper() == "FROM":
+            stage, user = n, None
+        elif stage and parts[0].upper() == "USER":
+            user = parts[1].split(":")[0]
+            user_line = n
+    if not stage:
+        return None
+    if user is None:
+        rule, line_no, desc = "docker-user-inherited", stage, "Check inherited base user and runtime overrides"
+    elif user in {"0", "root"}:
+        rule, line_no, desc = "docker-user-root", user_line, "Final stage explicitly selects root"
+    else:
+        return None
+    return {"kind": "config", "rule": rule, "line": line_no, "severity": "medium",
+            "description": desc, "cwe": "CWE-250"}
+
+
 def scan_files(root: Path, scanner: Scanner, include_tests: bool, max_files: int) -> tuple[list[dict], int]:
     findings = []
     files = list_files(root, include_tests, max_files)
@@ -287,6 +312,10 @@ def scan_files(root: Path, scanner: Scanner, include_tests: bool, max_files: int
         text = data.decode("utf-8", "replace")
         env = is_env_like(f.name)
         doc = f.name.lower().endswith(DOC_SUFFIXES)
+        if scanner.config and (f.name.lower().startswith("dockerfile") or f.name.lower().endswith(".dockerfile")):
+            check = runtime_user_check(text)
+            if check:
+                findings.append({**check, "file": f.relative_to(root).as_posix()})
         for n, line in enumerate(text.splitlines(), 1):
             for item in scanner.scan_line(line, env, doc):
                 item.update(file=f.relative_to(root).as_posix(), line=n)
