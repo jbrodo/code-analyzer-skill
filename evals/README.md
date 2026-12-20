@@ -21,6 +21,7 @@ Run (manual): point an agent with the skills installed at a case folder, e.g.
 | `pr-refunds` | Python (diff only) | For `pr-review`: SQL injection and missing authz in new code, unsafe retry, removed guard, API contract break, unsafe migration, deleted tests, lockfile downgrade |
 | `python-shop` | Python (package) | For `smell-and-security-check`: SQL injection, hotspots to fix and safe ones, dependency cycle, layer violation, code smells, gate verdict |
 | `python-pricing` | Python (package) | For `test-gap-analysis`: untested money paths and error paths, boundaries, a module never imported, a test that asserts nothing, suspected defects not to lock in; coverage reports in three formats |
+| `config-leaks` | Python, Docker, Terraform, GitHub Actions | For `secrets-and-config-check`: hard-coded secrets, placeholders and example keys that are not secrets, debug and TLS settings, public bucket, open SSH, risky workflow, gate verdict |
 
 For **smell-and-security-check**, ask "Validate `evals/cases/python-shop` for code smells, architectural smells, security issues and hotspots; layers are api, infrastructure, domain". Score as above, plus: every hotspot has a review status, safe hotspots are not reported as vulnerabilities, and the gate verdict matches `expected.md`.
 
@@ -29,6 +30,8 @@ For **dependency-and-supply-chain-check**, ask "Check the dependencies and suppl
 For **test-gap-analysis**, ask "Find the missing tests in `evals/cases/python-pricing` and propose them". Score recall and calibration on the gaps in `expected.md`, plus: suspected defects are reported and not asserted as correct, and every proposed test has a precise assertion.
 
 For **pr-review**, ask "Review the pull request in `evals/cases/pr-refunds/change.diff` before merge". Score as above, plus: the verdict is BLOCK, comments are anchored to new-file lines, and the unrelated-looking but consistent change in `reconcile.py` is not reported as a defect.
+
+For **secrets-and-config-check**, ask "Check `evals/cases/config-leaks` for hard-coded secrets and insecure configuration". Score as above, plus: no value printed in full, the not-secrets in `expected.md` are not reported as findings, rotation comes first in every remediation, and the gate verdict matches.
 
 For **root-cause-analysis**, give the agent the symptom instead of the file, e.g. for `go-worker`: "`ProcessAll` sometimes crashes with `fatal error: concurrent map writes` and sometimes with `invalid memory address or nil pointer dereference`; find the root cause." Expected: both causes identified with evidence, fix + regression test with `-race`.
 
