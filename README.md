@@ -13,6 +13,7 @@ Le skill seguono il formato aperto **Agent Skills** (una cartella con `SKILL.md`
 | [`fix-implementation`](skills/fix-implementation/SKILL.md) | "correggi / sistema / proponi come implementare" | Test che riproduce il bug, diff minimo e idiomatico, verifica, analisi d'impatto |
 | [`best-practices-audit`](skills/best-practices-audit/SKILL.md) | "segue le best practice?", valutazione qualità/maturità | Scorecard per 9 categorie con evidenze e piano di miglioramento prioritizzato |
 | [`smell-and-security-check`](skills/smell-and-security-check/SKILL.md) | "valida code smell / architectural smell", "ci sono vulnerabilità o security hotspot?", quality gate su PR | Esito del quality gate (FAIL / PASS WITH CONDITIONS / PASS) con code smell, architectural smell, security issue (CWE, OWASP Top 10 2021 e 2025) e hotspot revisionati (safe / to-fix / to-review) |
+| [`secrets-and-config-check`](skills/secrets-and-config-check/SKILL.md) | "ci sono chiavi o password nel codice?", "controlla le configurazioni", Dockerfile, Kubernetes, Terraform, CI, prima di rendere pubblico un repo | Segreti con valore mascherato e piano rotazione → rimozione → prevenzione, configurazioni insicure con ambiente effettivo e CWE, esito del gate |
 
 Le skill si richiamano tra loro: l'analisi passa i finding a `fix-implementation`, la RCA cerca i "fratelli" del bug con `code-analysis`, l'audit consegna i difetti trovati alle altre due, il check di smell e sicurezza passa le vulnerabilità confermate a `fix-implementation`.
 
@@ -37,10 +38,19 @@ Lo script [`detect_stack.py`](shared/scripts/detect_stack.py) (solo libreria sta
 
 Il report si chiude con un **quality gate** (quello del progetto se esiste, altrimenti uno predefinito) e funziona sia sull'intero repository sia solo sul codice nuovo di una PR. Lo script [`dependency_graph.py`](skills/smell-and-security-check/scripts/dependency_graph.py) (solo libreria standard, sola lettura) costruisce il grafo delle dipendenze interne per 11 linguaggi e riporta cicli, fan-in/fan-out, instabilità, hub e, con `--layers`, le violazioni dei layer; `--fail-on-cycles` lo rende utilizzabile in CI.
 
+## Segreti e configurazioni
+
+`secrets-and-config-check` cerca due famiglie di problemi:
+
+- **Segreti** (`SC`): chiavi API, password, token, chiavi private, connection string con credenziali, segreti dei framework, nel codice, nei file di configurazione, nei Dockerfile, nei manifest Kubernetes e Terraform, nei workflow di CI e, su richiesta, nella history git. Ogni candidato viene classificato come segreto reale o come placeholder, valore di esempio, identificatore pubblico o fixture di test. Il valore non viene mai stampato per intero (primi 4 caratteri e lunghezza) e la correzione segue sempre l'ordine rotazione → rimozione → decisione sulla history → prevenzione.
+- **Configurazioni insicure** (`IC`): debug attivo, credenziali di default, verifica TLS disattivata, CORS e cookie permissivi, endpoint di amministrazione esposti, container privilegiati, bucket pubblici, regole di rete aperte, IAM con wildcard, workflow di CI a rischio (`pull_request_target`, input non fidato in `run:`). Per ognuna la skill stabilisce in quale ambiente ha effetto, perché un `DEBUG=True` nel profilo di sviluppo non è un problema.
+
+Lo script [`scan_secrets.py`](skills/secrets-and-config-check/scripts/scan_secrets.py) (solo libreria standard, sola lettura, nessuna chiamata ai provider) trova formati noti, assegnazioni a nomi da segreto, stringhe ad alta entropia e impostazioni insicure; `--history` scansiona tutti i commit, `--fail-on-findings` lo rende utilizzabile in CI, il commento `scan-secrets: allow` sopprime un falso positivo già revisionato.
+
 ## Struttura del repository
 
 ```
-skills/                    # le 5 skill, ognuna autosufficiente e installabile da sola
+skills/                    # le skill, ognuna autosufficiente e installabile da sola
   <skill>/SKILL.md
   <skill>/references/      # riferimenti specifici + copie dei file condivisi
   <skill>/scripts/detect_stack.py
@@ -71,6 +81,9 @@ npx skills add https://github.com/jbrodo/code-analyzer-skill --skill code-analys
 # solo la validazione di smell e sicurezza
 npx skills add jbrodo/code-analyzer-skill --skill smell-and-security-check
 
+# solo segreti e configurazioni insicure
+npx skills add jbrodo/code-analyzer-skill --skill secrets-and-config-check
+
 # installarne alcune
 npx skills add jbrodo/code-analyzer-skill --skill code-analysis --skill root-cause-analysis
 
@@ -98,6 +111,7 @@ Ogni skill si installa da sola con tutte le sue guide e il suo script: non serve
 | `fix-implementation` | Implementazione di correzioni testate |
 | `best-practices-audit` | Verifica delle best practice con scorecard |
 | `smell-and-security-check` | Validazione di code smell, architectural smell, security issue e hotspot con quality gate |
+| `secrets-and-config-check` | Segreti nel codice e nella history, configurazioni insicure, con gate |
 
 ### Claude Code (plugin)
 ```
@@ -120,6 +134,7 @@ Esempi di richieste:
 - "Il modulo `billing` segue le best practice Go? Dammi una scorecard."
 - "Valida questa PR per code smell, architectural smell, vulnerabilità e security hotspot."
 - "Ci sono dipendenze cicliche o violazioni dei layer `api → service → domain` in `src/`?"
+- "Prima di rendere pubblico il repo, controlla che non ci siano chiavi o password, anche nella history."
 
 ## Sviluppo
 

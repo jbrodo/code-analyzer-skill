@@ -23,6 +23,11 @@ jobs:
           python3 skills/smell-and-security-check/scripts/dependency_graph.py evals/cases/python-shop --layers "api,infrastructure,domain" --json > graph.json
           python3 -c "import json; d = json.load(open('graph.json')); assert len(d['cycles']) == 1 and len(d['layer_violations']) == 1, d"
           python3 skills/smell-and-security-check/scripts/dependency_graph.py . > /dev/null
+      - name: Secret scanner finds the seeded secrets and settings, and nothing in the skills
+        run: |
+          python3 skills/secrets-and-config-check/scripts/scan_secrets.py evals/cases/config-leaks --json > secrets.json
+          python3 -c "import json; d = json.load(open('secrets.json')); r = {(i['file'], i['rule']) for i in d['findings']}; assert len([i for i in d['findings'] if i['kind'] == 'secret']) == 4 and ('deploy/main.tf', 'public-bucket') in r and ('app/client.py', 'tls-verify-disabled') in r and not any(i['line'] in (15, 17) for i in d['findings'] if i['file'] == 'app/settings.py'), d"
+          python3 skills/secrets-and-config-check/scripts/scan_secrets.py skills --fail-on-findings
 
   npx-skills-add:
     runs-on: ubuntu-latest
@@ -39,12 +44,12 @@ jobs:
         run: |
           out="$(npx -y skills@latest add ./ --list 2>&1)"
           echo "$out"
-          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check; do
+          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check secrets-and-config-check; do
             echo "$out" | grep -q "$s" || { echo "missing skill: $s"; exit 1; }
           done
       - name: Each skill installs on its own
         run: |
-          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check; do
+          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check secrets-and-config-check; do
             dir="$(mktemp -d)"
             (cd "$dir" && npx -y skills@latest add "$GITHUB_WORKSPACE" --skill "$s" -a claude-code -y --copy)
             test -f "$dir/.claude/skills/$s/SKILL.md"
