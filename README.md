@@ -14,6 +14,7 @@ Le skill seguono il formato aperto **Agent Skills** (una cartella con `SKILL.md`
 | [`best-practices-audit`](skills/best-practices-audit/SKILL.md) | "segue le best practice?", valutazione qualità/maturità | Scorecard per 9 categorie con evidenze e piano di miglioramento prioritizzato |
 | [`dependency-and-supply-chain-check`](skills/dependency-and-supply-chain-check/SKILL.md) | "le dipendenze sono sicure?", audit delle librerie, PR di Dependabot/Renovate, "posso aggiungere questo pacchetto?" | Esito del gate supply chain con vulnerabilità note (raggiungibili o no, upgrade minimo), pacchetti sospetti (typosquatting, dependency confusion, install script), versioni non fissate, lock file, action e immagini non pinnate |
 | [`smell-and-security-check`](skills/smell-and-security-check/SKILL.md) | "valida code smell / architectural smell", "ci sono vulnerabilità o security hotspot?", quality gate su PR | Esito del quality gate (FAIL / PASS WITH CONDITIONS / PASS) con code smell, architectural smell, security issue (CWE, OWASP Top 10 2021 e 2025) e hotspot revisionati (safe / to-fix / to-review) |
+| [`tech-debt-refactoring`](skills/tech-debt-refactoring/SKILL.md) | "quanto debito tecnico abbiamo?", "cosa rifattorizzo per primo?", piano di refactoring, modernizzazione di codice legacy | Inventario del debito con interesse e costo stimati da evidenze (churn × complessità, difetti), priorità per quadranti e piano a fasi con passi di refactoring sicuri, test di caratterizzazione e criteri di uscita misurabili |
 
 Le skill si richiamano tra loro: l'analisi passa i finding a `fix-implementation`, la RCA cerca i "fratelli" del bug con `code-analysis`, l'audit consegna i difetti trovati alle altre due, il check di smell e sicurezza passa le vulnerabilità confermate a `fix-implementation`.
 
@@ -47,6 +48,10 @@ Il report si chiude con un **quality gate** (quello del progetto se esiste, altr
 - **Versioni non fissate e integrità**: lock file presenti e usati in CI, versioni flottanti, dipendenze git senza commit, registry in HTTP, GitHub Actions non pinnate a SHA, immagini senza digest, `curl | sh`, con regole diverse per applicazioni e librerie.
 
 Lo script [`supply_chain_scan.py`](skills/dependency-and-supply-chain-check/scripts/supply_chain_scan.py) (solo libreria standard, sola lettura, offline) legge manifest e lock file di npm, PyPI, Go, Cargo, RubyGems, Composer, Maven, Gradle e NuGet, i workflow GitHub e i Dockerfile, e riporta i rischi con `file:riga`; `--fail-on high` lo rende utilizzabile in CI e `--osv` (opzionale, invia solo nomi e versioni a osv.dev) elenca le vulnerabilità note delle versioni bloccate.
+
+## Debito tecnico e refactoring
+
+`tech-debt-refactoring` tratta il debito come un costo con **interesse** (quanto costa oggi a ogni modifica) e **capitale** (lo sforzo per eliminarlo), e accetta solo voci con evidenze. Copre otto categorie (codice, design e architettura, test, dipendenze e piattaforma, build e CI, documentazione, operatività, dati e schema), assegna a ogni voce un punteggio di priorità e un quadrante (subito, da pianificare, opportunistico, accettato) e produce un piano a fasi: quick win, prossimi sprint, interventi strutturali. Ogni passo di refactoring ha prima la sua rete di sicurezza (test esistenti o di caratterizzazione), è piccolo e non cambia il comportamento; per i cambi grandi la skill usa strangler fig, branch by abstraction, expand-contract e metodo Mikado. Lo script [`debt_hotspots.py`](skills/tech-debt-refactoring/scripts/debt_hotspots.py) (solo libreria standard, sola lettura) ordina i file per churn × complessità da `git log` e conta TODO/FIXME, soppressioni dei linter e deprecazioni.
 
 ## Struttura del repository
 
@@ -85,6 +90,9 @@ npx skills add jbrodo/code-analyzer-skill --skill dependency-and-supply-chain-ch
 # solo la validazione di smell e sicurezza
 npx skills add jbrodo/code-analyzer-skill --skill smell-and-security-check
 
+# solo il piano di riduzione del debito tecnico e refactoring
+npx skills add jbrodo/code-analyzer-skill --skill tech-debt-refactoring
+
 # installarne alcune
 npx skills add jbrodo/code-analyzer-skill --skill code-analysis --skill root-cause-analysis
 
@@ -113,6 +121,7 @@ Ogni skill si installa da sola con tutte le sue guide e il suo script: non serve
 | `best-practices-audit` | Verifica delle best practice con scorecard |
 | `dependency-and-supply-chain-check` | Vulnerabilità nelle dipendenze, pacchetti sospetti e versioni non fissate con gate supply chain |
 | `smell-and-security-check` | Validazione di code smell, architectural smell, security issue e hotspot con quality gate |
+| `tech-debt-refactoring` | Piano di riduzione del debito tecnico con priorità e refactoring incrementale |
 
 ### Claude Code (plugin)
 ```
@@ -137,6 +146,8 @@ Esempi di richieste:
 - "Le dipendenze di questo servizio hanno vulnerabilità note? Ci sono pacchetti sospetti o versioni non fissate?"
 - "Questa PR di Dependabot è sicura da unire?"
 - "Ci sono dipendenze cicliche o violazioni dei layer `api → service → domain` in `src/`?"
+- "Dove si concentra il debito tecnico di questo repository? Dammi un piano di riduzione con priorità per il 20% di due sprint."
+- "Esegui il passo 1 del piano per TD1, senza cambiare il comportamento."
 
 ## Sviluppo
 
