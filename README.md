@@ -19,8 +19,9 @@ Le skill seguono il formato aperto **Agent Skills** (una cartella con `SKILL.md`
 | [`test-gap-analysis`](skills/test-gap-analysis/SKILL.md) | "cosa non è testato?", "aggiungi i test mancanti", copertura di una PR, report di coverage | Gap di test ordinati per rischio, test proposti o scritti nello stile del progetto, copertura prima/dopo e verifica che ogni test fallisca se il comportamento si rompe |
 | [`pr-review`](skills/pr-review/SKILL.md) | "revisiona questa PR", "è sicuro fare merge?", diff o branch prima del merge | Verdetto di merge (BLOCK / MERGE AFTER CHANGES / MERGE), mappa dei rischi del diff e commenti ancorati alle righe modificate, con domande per l'autore |
 | [`secrets-and-config-check`](skills/secrets-and-config-check/SKILL.md) | "ci sono chiavi o password nel codice?", "controlla le configurazioni", Dockerfile, Kubernetes, Terraform, CI, prima di rendere pubblico un repo | Segreti con valore mascherato e piano rotazione → rimozione → prevenzione, configurazioni insicure con ambiente effettivo e CWE, esito del gate |
+| [`architectural-debt-index`](skills/architectural-debt-index/SKILL.md) | "quanto debito architetturale abbiamo?", "sta peggiorando dall'ultima release?", confronto tra versioni o progetti, "dove il debito architetturale incontra i problemi trovati?" | Architectural Debt Index (Roveda et al., SEAA 2018) con contributo di ogni smell (severità, PageRank, history), trend rispetto a una versione precedente, punteggio 1–5 con un riferimento e tabella dei moduli che incrocia il debito con i finding delle altre skill |
 
-Le skill si richiamano tra loro: l'analisi passa i finding a `fix-implementation`, la RCA cerca i "fratelli" del bug con `code-analysis`, l'audit consegna i difetti trovati alle altre due, il check di smell e sicurezza passa le vulnerabilità confermate a `fix-implementation`, l'analisi dei test mancanti passa i comportamenti sospetti a `code-analysis` invece di fissarli in un test.
+Le skill si richiamano tra loro: l'analisi passa i finding a `fix-implementation`, la RCA cerca i "fratelli" del bug con `code-analysis`, l'audit consegna i difetti trovati alle altre due, il check di smell e sicurezza passa le vulnerabilità confermate a `fix-implementation`, l'analisi dei test mancanti passa i comportamenti sospetti a `code-analysis` invece di fissarli in un test, l'indice del debito architetturale legge i report di tutte le altre e consegna i moduli più critici a `tech-debt-refactoring`.
 
 ## Copertura dei linguaggi
 
@@ -76,6 +77,23 @@ Lo script [`coverage_gaps.py`](skills/test-gap-analysis/scripts/coverage_gaps.py
 
 Lo script [`scan_secrets.py`](skills/secrets-and-config-check/scripts/scan_secrets.py) (solo libreria standard, sola lettura, nessuna chiamata ai provider) trova formati noti, assegnazioni a nomi da segreto, stringhe ad alta entropia e impostazioni insicure; `--history` scansiona tutti i commit, `--fail-on-findings` lo rende utilizzabile in CI, il commento `scan-secrets: allow` sopprime un falso positivo già revisionato.
 
+## Indice del debito architetturale
+
+`architectural-debt-index` calcola l'**Architectural Debt Index** descritto in R. Roveda, F. Arcelli Fontana, I. Pigazzini, M. Zanoni, *Towards an Architectural Debt Index*, SEAA 2018 ([BOA Unimib](https://boa.unimib.it/handle/10281/215588), doi:10.1109/SEAA.2018.00073). Le metriche:
+
+| Metrica | Come si calcola |
+|---|---|
+| **Smell** | Cyclic Dependency (componenti fortemente connesse), Hub-Like Dependency (fan-in e fan-out sopra la mediana e bilanciati), Unstable Dependency (oltre il 30 % delle dipendenze verso moduli meno stabili, I = Ce / (Ca + Ce)); con `--icpd`, Implicit Cross-Package Dependency (file di moduli diversi che cambiano insieme in git senza import tra loro) |
+| **Severity score** | quantile della severità grezza nel riferimento: elementi del ciclo × occorrenze minime di un arco (CD), dipendenze totali (HL), dipendenze instabili (UD) |
+| **PageRank score** | quantile del PageRank (d = 0,85) del modulo più centrale toccato dallo smell |
+| **ASIS** | severity score × PageRank score |
+| **History** | 0,5 se lo smell si riduce, 1 se è stabile o nuovo, 2 se cresce rispetto alla versione precedente (`--previous-rev` o `--previous`) |
+| **w, W** | vertici del sottografo dello smell; vertici toccati da almeno uno smell |
+| **ADI** | Σ ASIS × w × History / W |
+| **Punteggio 1–5** | quintile dell'ADI in una distribuzione di riferimento costruita con `--build-reference` (servono almeno 5 progetti) |
+
+Con `--findings` lo script [`adi.py`](skills/architectural-debt-index/scripts/adi.py) (solo libreria standard, sola lettura) legge i report Markdown delle altre skill e il JSON dei loro script (`scan_secrets.py`, `supply_chain_scan.py`, `diff_risk.py`, `debt_hotspots.py`, `coverage_gaps.py`), associa ogni finding al suo modulo e segnala come **hotspot** i moduli che hanno debito architetturale e almeno un finding `critical` o `high`. I finding non cambiano l'indice, tranne un `AS` di `smell-and-security-check` marcato come falso positivo, che toglie lo smell. `--fail-on-increase` e `--fail-above` lo rendono utilizzabile in CI. Le differenze rispetto al paper (grafo a livello di modulo per 11 linguaggi, quantili calcolati sul progetto se manca un riferimento, PageRank scalato per N, un ciclo per componente) sono elencate in [`adi-method.md`](skills/architectural-debt-index/references/adi-method.md).
+
 ## Struttura del repository
 
 ```
@@ -83,7 +101,8 @@ skills/                    # le skill, ognuna autosufficiente e installabile da 
   <skill>/SKILL.md
   <skill>/references/      # riferimenti specifici + copie dei file condivisi
   <skill>/scripts/detect_stack.py
-shared/                    # sorgente unica dei file comuni (guide linguaggi, rubrica, formato report, script)
+shared/                    # sorgente unica dei file comuni (guide linguaggi, rubrica, formato report, script;
+                           # dependency_graph.py va solo in smell-and-security-check e architectural-debt-index)
 scripts/
   sync_shared.py           # copia shared/ dentro ogni skill (--check in CI)
   validate_skills.py       # valida front matter e riferimenti di ogni SKILL.md
@@ -128,6 +147,9 @@ npx skills add jbrodo/code-analyzer-skill --skill pr-review
 # solo segreti e configurazioni insicure
 npx skills add jbrodo/code-analyzer-skill --skill secrets-and-config-check
 
+# solo l'indice del debito architetturale
+npx skills add jbrodo/code-analyzer-skill --skill architectural-debt-index
+
 # installarne alcune
 npx skills add jbrodo/code-analyzer-skill --skill code-analysis --skill root-cause-analysis
 
@@ -161,6 +183,7 @@ Ogni skill si installa da sola con tutte le sue guide e il suo script: non serve
 | `test-gap-analysis` | Test mancanti ordinati per rischio, con verifica della copertura |
 | `pr-review` | Revisione del solo diff di una PR con i rischi prima del merge |
 | `secrets-and-config-check` | Segreti nel codice e nella history, configurazioni insicure, con gate |
+| `architectural-debt-index` | Architectural Debt Index con trend e collegamento ai finding delle altre skill |
 
 ### Claude Code (plugin)
 ```
@@ -193,6 +216,7 @@ Esempi di richieste:
 - "Cosa non è testato in `src/billing/`? Proponi i test che mancano."
 - "Questa PR ha test sufficienti? Calcola la copertura delle righe cambiate rispetto a `main`."
 - "Prima di rendere pubblico il repo, controlla che non ci siano chiavi o password, anche nella history."
+- "Calcola l'Architectural Debt Index rispetto al tag `v2.3` e incrocialo con i report di sicurezza e dei test mancanti."
 
 ## Sviluppo
 
@@ -201,7 +225,7 @@ python3 scripts/sync_shared.py        # dopo ogni modifica in shared/
 python3 scripts/validate_skills.py    # controlli che girano anche in CI
 ```
 
-Per preparare i 33 scenari senza esporre le risposte attese, usare `python3 scripts/evaluate.py --prepare /tmp/skill-run` con una cartella nuova. La [guida alle valutazioni](evals/README.md) spiega come misurare selezione, precisione, richiamo e calibrazione e confrontare due versioni.
+Per preparare i 36 scenari senza esporre le risposte attese, usare `python3 scripts/evaluate.py --prepare /tmp/skill-run` con una cartella nuova. La [guida alle valutazioni](evals/README.md) spiega come misurare selezione, precisione, richiamo e calibrazione e confrontare due versioni.
 
 Dopo il packaging, `python3 scripts/check_distribution.py` verifica gli ZIP estratti. Con `--cli 1.9.0` verifica invece la scoperta e le installazioni isolate tramite npm.
 

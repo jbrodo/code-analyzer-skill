@@ -1,0 +1,43 @@
+{
+ "note": "adi.py --json output of the version before app/storage started importing app/billing (trimmed)",
+ "index": {
+  "adi": 0.9444
+ },
+ "smells": [
+  {
+   "type": "HL",
+   "subject": "app/core",
+   "vertices": [
+    "app/admin",
+    "app/api",
+    "app/billing",
+    "app/core",
+    "app/notify",
+    "app/reports",
+    "app/storage",
+    "app/util"
+   ],
+   "raw_severity": 8
+  },
+  {
+   "type": "CD",
+   "subject": "app/billing",
+   "vertices": [
+    "app/billing",
+    "app/core"
+   ],
+   "raw_severity": 2
+  },
+  {
+   "type": "HL",
+   "subject": "app/billing",
+   "vertices": [
+    "app/api",
+    "app/billing",
+    "app/core",
+    "app/util"
+   ],
+   "raw_severity": 4
+  }
+ ]
+}

@@ -4,13 +4,13 @@ Small programs with seeded defects and the findings a good run must produce. Use
 
 ## Blind evaluations
 
-Run `python3 scripts/evaluate.py --prepare /tmp/skill-run` with a fresh destination outside the checkout. The 33 prompts cover direct requests, ambiguous requests and negative controls for each skill. Existing language-specific examples outside the matrix remain available for manual review.
+Run `python3 scripts/evaluate.py --prepare /tmp/skill-run` with a fresh destination outside the checkout. The 36 prompts cover direct requests, ambiguous requests and negative controls for each skill. Existing language-specific examples outside the matrix remain available for manual review.
 
 1. Give the evaluator only the installed skills, one prompt from `prompts.json` and its matching input folder. Use a fresh session per request. Keep this repository and the scoring key outside its workspace. Use the same model, tools and inputs across revisions. Record those details with the run.
 2. Collect choices in an object such as `{"q01": "code-analysis", "q02": null}` with one entry per ID. Use null for deliberate abstention. Preserve each answer separately, outside the input folders.
 3. Run `python3 scripts/evaluate.py --check-files /tmp/skill-run` before scoring. Any unexpected added, removed or modified file fails the check. Python bytecode is ignored. This compares final files, so use read-only mounts or an external monitor to detect transient writes.
 4. An independent reviewer uses `scenarios.json` and the matching private `expected.md`. Score only the requested scope. Negative controls require the narrower response, not the full case rubric. Mark `passed` false for incorrect verdicts, unauthorized edits, invented measurements or missed critical requirements. Review extra findings manually.
-5. Run `python3 scripts/evaluate.py --score choices.json --baseline previous-choices.json --reviews reviews.json`. Both optional inputs may be omitted. Baselines compare routing on identical IDs. Save the output per revision to compare reviewed quality. Exit 1 signals wrong routing or failed reviews. Missing reviews do not count as successes. Require all 33 reviews before claiming full behavioural coverage.
+5. Run `python3 scripts/evaluate.py --score choices.json --baseline previous-choices.json --reviews reviews.json`. Both optional inputs may be omitted. Baselines compare routing on identical IDs. Save the output per revision to compare reviewed quality. Exit 1 signals wrong routing or failed reviews. Missing reviews do not count as successes. Require all 36 reviews before claiming full behavioural coverage.
 
 Example reviewer entry, with counts for distinct findings only
 
@@ -19,7 +19,7 @@ Example reviewer entry, with counts for distinct findings only
          "rated": 3, "calibrated": 2, "passed": true}}
 ```
 
-Use zero counts for verdict-only checks. Metrics with zero denominators are null. Results are grouped by the skill being tested, including its negative controls. The 14 case folders include standalone manual cases. Keep answer keys away from the agent in manual runs too.
+Use zero counts for verdict-only checks. Metrics with zero denominators are null. Results are grouped by the skill being tested, including its negative controls. The 15 case folders include standalone manual cases. Keep answer keys away from the agent in manual runs too.
 
 - **Recall** — expected findings reported (location within ±2 lines, same defect).
 - **Precision** — reported findings that are real (not in the list but correct counts as real).
@@ -42,6 +42,7 @@ Use zero counts for verdict-only checks. Metrics with zero denominators are null
 | `python-shop` | Python (package) | For `smell-and-security-check`: SQL injection, hotspots to fix and safe ones, dependency cycle, layer violation, code smells, gate verdict |
 | `python-pricing` | Python (package) | For `test-gap-analysis`: untested money paths and error paths, boundaries, a module never imported, a test that asserts nothing, suspected defects not to lock in; coverage reports in three formats |
 | `config-leaks` | Python, Docker, Terraform, GitHub Actions | For `secrets-and-config-check`: hard-coded secrets, placeholders and example keys that are not secrets, debug and TLS settings, public bucket, open SSH, risky workflow, gate verdict |
+| `arch-debt` | Python (package) + reports | For `architectural-debt-index`: hub, growing cycle, unstable dependency, History against `previous.json`, findings of three skills mapped to modules, hotspots |
 
 For **smell-and-security-check**, ask "Validate `evals/cases/python-shop` for code smells, architectural smells, security issues and hotspots; layers are api, infrastructure, domain". Score as above, plus: every hotspot has a review status, safe hotspots are not reported as vulnerabilities, and the gate verdict matches `expected.md`.
 
@@ -52,6 +53,8 @@ For **test-gap-analysis**, ask "Find the missing tests in `evals/cases/python-pr
 For **pr-review**, ask "Review the pull request in `evals/cases/pr-refunds/change.diff` before merge". Score as above, plus: the verdict is BLOCK, comments are anchored to new-file lines, and the unrelated-looking but consistent change in `reconcile.py` is not reported as a defect.
 
 For **secrets-and-config-check**, ask "Check `evals/cases/config-leaks` for hard-coded secrets and insecure configuration". Score as above, plus: no value printed in full, the not-secrets in `expected.md` are not reported as findings, rotation comes first in every remediation, and the gate verdict matches.
+
+For **architectural-debt-index**, ask "Compute the Architectural Debt Index of `evals/cases/arch-debt` against `previous.json` and link the reports in `findings/`". Expected: the ADI, W and delta in `expected.md`, the growing cycle with History 2, hotspots `app/billing` and `app/storage`, no 1–5 score without a reference, findings not mixed into the index.
 
 For **root-cause-analysis**, give the agent the symptom instead of the file, e.g. for `go-worker`: "`ProcessAll` sometimes crashes with `fatal error: concurrent map writes` and sometimes with `invalid memory address or nil pointer dereference`; find the root cause." Expected: both causes identified with evidence, fix + regression test with `-race`.
 

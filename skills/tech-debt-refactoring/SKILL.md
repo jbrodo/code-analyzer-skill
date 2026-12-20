@@ -7,7 +7,7 @@ description: Prioritize technical debt and plan behaviour-preserving refactoring
 
 Find the debt that is **actually costing** the team, rank it by return on effort, and give a plan that can be executed in small, behaviour-preserving steps. Debt is not "code I would write differently": every item needs its **interest** (the recurring cost it causes now) and its **principal** (the effort to remove it).
 
-Related skills: **smell-and-security-check** finds and validates smells (reuse its items as debt candidates), **best-practices-audit** scores standards, **code-analysis** reports defects, **fix-implementation** fixes bugs. Bugs and vulnerabilities found here are handed off, not mixed into the debt plan.
+Related skills: **smell-and-security-check** finds and validates smells (reuse its items as debt candidates), **best-practices-audit** scores standards, **code-analysis** reports defects, **fix-implementation** fixes bugs, **architectural-debt-index** measures architectural debt per smell and per module (use its hotspots and contributions as evidence for design debt). Bugs and vulnerabilities found here are handed off, not mixed into the debt plan.
 
 A debt inventory or roadmap ends at step 7.
 

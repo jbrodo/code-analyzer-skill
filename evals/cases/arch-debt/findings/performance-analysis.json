@@ -1,0 +1,3 @@
+{"findings": [
+  {"id": "P1", "where": "app/reports/monthly.py:6", "severity": "medium", "title": "one query per order (N+1) in monthly report"}
+]}

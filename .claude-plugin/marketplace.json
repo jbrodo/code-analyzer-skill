@@ -5,7 +5,7 @@
     {
       "name": "code-analyzer",
       "source": "./",
-      "description": "Code analysis, root cause analysis, fix implementation, best-practices audit, and smell and security validation skills for any programming language."
+      "description": "Code analysis, root cause analysis, fix implementation, best-practices audit, smell and security validation, and architectural debt index skills for any programming language."
     }
   ]
 }
