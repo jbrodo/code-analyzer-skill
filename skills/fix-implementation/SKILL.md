@@ -1,11 +1,13 @@
 ---
 name: fix-implementation
-description: Design and implement a correct, minimal, tested fix for a bug, code-analysis finding, security vulnerability or failing test in any programming language, following the project's conventions. Use when asked to fix, correct, patch, resolve or remediate code, or to suggest how a problem should be implemented differently.
+description: Implement a minimal tested correction for a specific defect, or propose a patch when asked for advice. Use for requests to fix broken behaviour, including failing tests.
 ---
 
 # Fix implementation
 
-Turn a known problem into a change that is correct, minimal, tested and idiomatic for the language and the project. If the cause is not yet known, run **root-cause-analysis** first; a fix without a cause is a guess.
+Choose the mode before touching files. For advice, a proposed patch or read-only access, describe the regression test and show a suggested diff without modifying the checkout. Mark unrun checks as proposed. Apply steps 2 and 4 to the working tree only for an implementation request.
+
+If the cause is unknown, use **root-cause-analysis** when available. Otherwise reproduce the symptom, test competing explanations and trace the first violated contract before choosing a fix.
 
 ## Workflow
 
@@ -51,8 +53,6 @@ Add a test that reproduces the defect and fails for the right reason. Put it whe
 **Alternatives considered:** <brief>
 **Follow-ups:** <siblings, refactors deliberately left out>
 ~~~
-
-When only *suggesting* (no write access, or the user asked for a proposal), produce the same output without applying it.
 
 ## Rules
 - Never change behaviour beyond the defect without saying so explicitly.

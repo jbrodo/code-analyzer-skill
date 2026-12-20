@@ -1,6 +1,6 @@
 # Report format
 
-Use this structure for every analysis, RCA, fix proposal, or audit output, so results are comparable across languages and runs. Keep the order; drop a section only if it would be empty.
+Follow the user's requested format first. Otherwise use the active skill's specialized template, including its identifiers, verdict and evidence rules. Use the structure below when no specialized template applies. Omit empty sections. Mark unavailable measurements and checks explicitly.
 
 ```markdown
 ## Summary
@@ -31,4 +31,4 @@ Conventions:
 - Paths are relative to the repository root and always include a line number.
 - Diffs use unified format (```diff) and are minimal: only the lines that change plus 2–3 lines of context.
 - Number findings `F1…Fn` in descending severity so they can be referenced in follow-up ("apply F2 and F4").
-- When writing for a PR comment, keep the Summary and the Findings list only.
+- When writing a generic finding as a PR comment without a review template, keep the Summary and the Findings list only.

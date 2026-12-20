@@ -1,13 +1,13 @@
 ---
 name: performance-analysis
-description: Find and fix performance bottlenecks and slow database queries in any programming language, with evidence and measurements taken before and after every change. Covers CPU hot paths, algorithmic complexity, memory and GC pressure, I/O and network latency, lock contention, N+1 queries, missing indexes and bad query plans. Use when code, an endpoint, a job, a page or a query is slow, uses too much CPU or memory, times out, does not scale, or regressed, or when asked to profile, benchmark, optimize, or read an EXPLAIN plan.
+description: Interpret EXPLAIN plans, profile bottlenecks, benchmark workloads or optimize latency, throughput and resource use. Use for measurement and optimization requests.
 ---
 
 # Performance analysis
 
-Find where time and resources actually go, fix the few places that matter, and **prove the gain with numbers taken before and after** on the same workload. An optimization without a baseline measurement is a guess; a claim without an after measurement is a hope.
+Select the mode from the request. For plan interpretation, explain the supplied evidence and uncertainties, then report without executing the query or changing files. For profiling or benchmarking, measure and recommend changes, skipping implementation and after-measurements. For optimization requests, apply and verify a change against a comparable baseline. Report only measurements available in the chosen mode.
 
-Related skills: a confirmed correctness bug goes to **code-analysis** or **root-cause-analysis**; a large refactor to **fix-implementation**; a regression that appeared after a deploy follows the timeline method of **root-cause-analysis** and comes back here for the measurement.
+Related skills: a confirmed correctness bug goes to **code-analysis** or **root-cause-analysis**; a behaviour-preserving refactor to **tech-debt-refactoring**; a regression that appeared after a deploy follows the timeline method of **root-cause-analysis** and comes back here for the measurement.
 
 ## Workflow
 
@@ -51,11 +51,11 @@ Follow `references/measurement-method.md`. In short:
 - Repeat steps 4 to 7 until the target is met or the remaining time is no longer in code you control. Stop when the target is met: say so.
 
 ### 8. Report
-Use `references/performance-report.md` (it extends `references/report-format.md`). Number items `P1…Pn` by measured impact. Every item has the location with a line number, the evidence of the bottleneck (profile share, plan node, query count), the change, and the **before → after numbers with the measurement method**. Proposed but unmeasured changes are listed separately as *estimated*, never mixed with measured results.
+Use `references/performance-report.md` (it extends `references/report-format.md`). Number items `P1…Pn` by measured impact. For implemented changes, every item has the location with a line number, the evidence of the bottleneck (profile share, plan node, query count), the change, and the **before → after numbers with the measurement method**. Proposed but unmeasured changes are listed separately as *estimated*, never mixed with measured results.
 
 ## Rules
 - No number without a measurement you ran or a source you quote. Never invent timings, plans, query counts or speedups. Estimates are labelled as estimates.
-- Measure before and after on the same workload and environment; report the median and a tail percentile with the sample count, not a single run.
+- For implemented optimizations, measure before and after on the same workload and environment; report the median and a tail percentile with the sample count, not a single run.
 - Profile first, then optimize the largest share. Do not optimize code that is not on the hot path, however slow it looks.
 - Correctness first: an optimization that changes results, ordering, isolation or error handling is a bug.
 - Respect the scale: say the input size the gain was measured at, and how the change behaves at 10× that size.

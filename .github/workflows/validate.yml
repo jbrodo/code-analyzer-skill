@@ -3,6 +3,8 @@ name: validate-skills
 on:
   push:
   pull_request:
+  schedule:
+    - cron: "20 6 * * 1"
 
 jobs:
   validate:
@@ -23,20 +25,20 @@ jobs:
           python3 skills/smell-and-security-check/scripts/dependency_graph.py evals/cases/python-shop --layers "api,infrastructure,domain" --json > graph.json
           python3 -c "import json; d = json.load(open('graph.json')); assert len(d['cycles']) == 1 and len(d['layer_violations']) == 1, d"
           python3 skills/smell-and-security-check/scripts/dependency_graph.py . > /dev/null
-      # evals/cases/node-supply-chain is intentionally unsafe (it declares the malicious npm
-      # package lodahs): it is only read by the scanner, never installed.
+      # evals/cases/node-supply-chain is intentionally unsafe: it is only read by the
+      # scanner, never installed or built.
       - name: Supply-chain scan finds the seeded risks
         run: |
           python3 skills/dependency-and-supply-chain-check/scripts/supply_chain_scan.py evals/cases/node-supply-chain --json > supply.json
           python3 -c "import json, collections; d = json.load(open('supply.json')); k = collections.Counter(f['kind'] for f in d['findings']); w = {f['where'] for f in d['findings']}; assert k['possible-typosquat'] == 2 and k['vcs-unpinned'] == 2 and all(k[x] for x in ['dependency-confusion', 'insecure-source', 'floating-version', 'missing-lockfile', 'unpinned-action', 'remote-script', 'unpinned-image']) and '.github/workflows/ci.yml:7' not in w, (k, w)"
           python3 skills/dependency-and-supply-chain-check/scripts/supply_chain_scan.py . > /dev/null
-      - name: Benchmark comparison runs and detects a regression
+      - name: Benchmark comparison runs
         run: |
           s=skills/performance-analysis/scripts/bench_compare.py
           python3 $s run --name before --runs 5 --warmup 1 --out before.json -- python3 -c "pass"
           python3 $s compare before.json before.json
-          printf '10\n11\n10\n12\n11\n' > a.txt; printf '20\n21\n22\n20\n21\n' > b.txt
-          if python3 $s compare a.txt b.txt --fail-on-regression; then echo "regression not detected"; exit 1; fi
+      - name: Regression tests including benchmark exit codes
+        run: python3 -m unittest discover -s tests -v
       - name: Coverage gaps reads every report of the eval case alike
         run: |
           for r in coverage.xml lcov.info coverage.json; do
@@ -47,6 +49,16 @@ jobs:
         run: |
           python3 skills/pr-review/scripts/diff_risk.py evals/cases/pr-refunds/change.diff --json > risk.json
           python3 -c "import json; d = json.load(open('risk.json')); s = {x['signal'] for x in d['signals']}; assert d['overall_risk'] == 'high' and {'tests-removed', 'migration-with-code', 'lockfile-only'} <= s, d"
+      - name: Secret scanner finds the seeded secrets and settings, and nothing in the skills
+        run: |
+          python3 skills/secrets-and-config-check/scripts/scan_secrets.py evals/cases/config-leaks --json > secrets.json
+          python3 -c "import json; d = json.load(open('secrets.json')); r = {(i['file'], i['rule']) for i in d['findings']}; assert len([i for i in d['findings'] if i['kind'] == 'secret']) == 4 and ('deploy/main.tf', 'public-bucket') in r and ('app/client.py', 'tls-verify-disabled') in r and not any(i['line'] in (15, 17) for i in d['findings'] if i['file'] == 'app/settings.py'), d"
+          python3 skills/secrets-and-config-check/scripts/scan_secrets.py skills --fail-on-findings
+
+      - name: Verify extracted packages
+        run: |
+          python3 scripts/package_skills.py
+          python3 scripts/check_distribution.py
 
   npx-skills-add:
     runs-on: ubuntu-latest
@@ -59,20 +71,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: All skills are discoverable
-        run: |
-          out="$(npx -y skills@latest add ./ --list 2>&1)"
-          echo "$out"
-          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check tech-debt-refactoring performance-analysis dependency-and-supply-chain-check test-gap-analysis pr-review; do
-            echo "$out" | grep -q "$s" || { echo "missing skill: $s"; exit 1; }
-          done
-      - name: Each skill installs on its own
-        run: |
-          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check tech-debt-refactoring performance-analysis dependency-and-supply-chain-check test-gap-analysis pr-review; do
-            dir="$(mktemp -d)"
-            (cd "$dir" && npx -y skills@latest add "$GITHUB_WORKSPACE" --skill "$s" -a claude-code -y --copy)
-            test -f "$dir/.claude/skills/$s/SKILL.md"
-            test -f "$dir/.claude/skills/$s/references/languages/generic.md"
-            python3 "$dir/.claude/skills/$s/scripts/detect_stack.py" "$GITHUB_WORKSPACE" > /dev/null
-            echo "ok: $s"
-          done
+      - name: Verify isolated installations
+        run: python3 scripts/check_distribution.py --cli 1.9.0
+
+  latest-cli:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: python3 scripts/check_distribution.py --cli latest

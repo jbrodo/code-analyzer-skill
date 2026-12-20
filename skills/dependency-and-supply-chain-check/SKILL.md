@@ -1,6 +1,6 @@
 ---
 name: dependency-and-supply-chain-check
-description: Check the third-party dependencies and the software supply chain of a project in any language - known vulnerabilities in libraries (CVE, GHSA, OSV) and whether the vulnerable code is reachable, suspicious or malicious packages (typosquatting, dependency confusion, install scripts, hijacked or abandoned packages), unpinned or floating versions, missing lock files and integrity hashes, and unpinned CI actions, container images and remote install scripts - and return a supply-chain gate verdict with evidence and upgrade paths. Use when asked to audit dependencies, libraries or packages, check for vulnerable or outdated dependencies, review a lock file or a dependency bump PR, assess supply-chain security, or decide whether a new package is safe to add.
+description: Assess third-party packages, dependency updates, lockfiles, registries, build inputs and CI pinning. Use for package trust, advisory exposure, supply-chain verdicts and upgrade options.
 ---
 
 # Dependency and supply-chain check
@@ -44,7 +44,7 @@ Use `references/pinning-and-integrity.md`: lock files present, committed and use
 Only when asked for a full audit, or when it explains a finding: dependencies with no release for years or an archived repository, major versions behind on a security-relevant library, end-of-life runtimes, duplicate libraries doing the same job, dependencies declared but never imported (and imported but not declared). Each item names the evidence (date of last release, the import search you ran).
 
 ### 7. Apply the gate
-Unless the project defines its own policy, use the default gate in `references/supply-chain-report.md`. In short, it **fails** with a malicious package, a reachable `critical`/`high` vulnerability in runtime code, a confirmed typosquat, a dependency-confusion setup on an internal package name, or a committed registry credential; it **passes with conditions** with unreachable or dev-only vulnerabilities, floating versions, unpinned actions or missing lock files.
+Use the project's documented gate when available. Otherwise apply the first matching row in `references/supply-chain-report.md`. Report one verdict, its decisive evidence and any incomplete checks.
 
 ### 8. Report
 Use `references/supply-chain-report.md` (it extends `references/report-format.md`). Number items `VD1…`, `SP1…`, `PI1…`, `DH1…`. Every item has a `file:line` (manifest or lock file line, or the import that reaches the vulnerable code), the evidence, the impact and the action. For every vulnerable dependency give the **smallest safe upgrade** (the lowest fixed version, whether it is a major bump, and for a transitive one the parent to upgrade or the override to add). End with "Not checked / limits" and at most 5 next steps.

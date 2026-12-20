@@ -1,6 +1,6 @@
 ---
 name: tech-debt-refactoring
-description: Inventory the technical debt of a codebase in any programming language (code, design, architecture, test, dependency, build and CI, documentation, operational debt), estimate its principal and its interest from evidence such as git churn, complexity, defects and lead time, and turn it into a prioritized debt-reduction plan with safe, incremental refactoring steps, a safety net and measurable exit criteria. Use when asked about technical debt, what to refactor first, a refactoring plan or roadmap, legacy code modernization, code health, or how to pay down debt; also to carry out a planned refactoring step by step without changing behaviour.
+description: Prioritize technical debt and plan behaviour-preserving refactoring using change history, complexity and maintenance costs. Use for modernization roadmaps or explicit requests to carry out refactoring.
 ---
 
 # Tech debt and refactoring plan
@@ -8,6 +8,8 @@ description: Inventory the technical debt of a codebase in any programming langu
 Find the debt that is **actually costing** the team, rank it by return on effort, and give a plan that can be executed in small, behaviour-preserving steps. Debt is not "code I would write differently": every item needs its **interest** (the recurring cost it causes now) and its **principal** (the effort to remove it).
 
 Related skills: **smell-and-security-check** finds and validates smells (reuse its items as debt candidates), **best-practices-audit** scores standards, **code-analysis** reports defects, **fix-implementation** fixes bugs. Bugs and vulnerabilities found here are handed off, not mixed into the debt plan.
+
+A debt inventory or roadmap ends at step 7.
 
 ## Workflow
 
@@ -21,7 +23,7 @@ Related skills: **smell-and-security-check** finds and validates smells (reuse i
 - Read what the project already knows about its debt: ADRs, `TODO`/`FIXME` conventions, debt labels in the issue tracker if available, existing static-analysis results (Sonar debt ratio, CodeClimate), postmortems, `CHANGELOG`, deprecation notices from dependencies.
 
 ### 3. Collect evidence of interest
-- Run `python3 scripts/debt_hotspots.py <repo-root>` (stdlib only, read-only). It ranks files by **churn × complexity** from `git log` and lists cold debt (complex but untouched) and debt markers (TODO/FIXME, lint suppressions, deprecations). Use `--since` to match the goal's horizon and `--json` for raw data.
+- Run `python3 scripts/debt_hotspots.py <repo-root>` (stdlib only, read-only). It ranks files by **churn × complexity** from `git log` and lists cold debt (complex but untouched) and debt markers (TODO/FIXME, lint suppressions, deprecations). Use `--since` to match the goal's horizon and `--json` for raw data. Check summary.history_status before ranking. With partial history, churn is a lower bound. With unavailable history, ignore churn and scores. Only infer cold debt from complete history.
 - Add what the project's tools measure (complexity, duplication, coverage, outdated or vulnerable dependencies, build time, flaky tests); commands and signals per category are in `references/debt-catalog.md`.
 - Use history for co-change and defects: files that change together across module boundaries, files touched by `fix`/`bug`/`revert` commits (`git log --format=%s -- <file>`), many authors on one file.
 - Evidence first, opinion last: a complex file nobody touches has low interest; a simple-looking module that every incident passes through has high interest.

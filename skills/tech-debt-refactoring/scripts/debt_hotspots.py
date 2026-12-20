@@ -110,17 +110,17 @@ def measure(path: Path) -> dict[str, int]:
     return {"loc": loc, "branches": branches, **counts}
 
 
-def churn(root: Path, since: str) -> tuple[dict[str, dict], bool]:
+def churn(root: Path, since: str) -> tuple[dict[str, dict], str]:
     """Commits, changed lines and authors per path (relative to root)."""
     top = git(root, "rev-parse", "--show-toplevel")
     if top is None:
-        return {}, False
+        return {}, "unavailable"
     prefix = os.path.relpath(root.resolve(), Path(top.strip()).resolve())
     prefix = "" if prefix == "." else prefix.replace(os.sep, "/") + "/"
     out = git(root, "log", f"--since={since}", "--no-merges", "--no-renames",
               "--numstat", "--format=@@%ae", "--", ".")
     if out is None:
-        return {}, True
+        return {}, "unavailable"
     data: dict[str, dict] = defaultdict(lambda: {"commits": 0, "lines": 0, "authors": set()})
     author = ""
     for line in out.splitlines():
@@ -137,7 +137,8 @@ def churn(root: Path, since: str) -> tuple[dict[str, dict], bool]:
         d["commits"] += 1
         d["lines"] += (int(added) if added.isdigit() else 0) + (int(deleted) if deleted.isdigit() else 0)
         d["authors"].add(author)
-    return data, True
+    shallow = git(root, "rev-parse", "--is-shallow-repository")
+    return data, "complete" if shallow and shallow.strip() == "false" else "partial"
 
 
 def percentile_ranks(values: list[float]) -> list[float]:
@@ -165,7 +166,8 @@ def main() -> int:
         return 2
 
     files = walk(root, args.max_files, args.exclude)
-    history, is_git = churn(root, args.since)
+    history, status = churn(root, args.since)
+    is_git = status != "unavailable"
     rows = []
     for f in files:
         rel = f.relative_to(root).as_posix()
@@ -186,14 +188,14 @@ def main() -> int:
 
     prod = [r for r in rows if not r["test"]]
     hot = sorted((r for r in prod if r["score"] > 0), key=lambda r: (-r["score"], -r["branches"]))[: args.top]
-    cold = sorted((r for r in prod if r["commits"] == 0 and (r["complexity_rank"] >= 0.8 or not is_git)),
+    cold = sorted((r for r in prod if status == "complete" and r["commits"] == 0 and r["complexity_rank"] >= 0.8),
                   key=lambda r: -r["branches"])[: args.top]
     markers = sorted((r for r in rows if r["todo"] + r["suppression"] + r["deprecated"]),
                      key=lambda r: -(r["todo"] + r["suppression"] + r["deprecated"]))[: args.top]
     totals = {k: sum(r[k] for r in rows) for k in ("loc", "todo", "suppression", "deprecated")}
     summary = {
         "root": str(root), "files": len(rows), "test_files": sum(r["test"] for r in rows),
-        "git_history": is_git, "since": args.since if is_git else None,
+        "git_history": is_git, "history_status": status, "since": args.since if is_git else None,
         "files_changed_in_window": sum(1 for r in rows if r["commits"]), **totals,
     }
 
@@ -207,9 +209,11 @@ def main() -> int:
     print(f"files: {summary['files']} ({summary['test_files']} test) · loc: {totals['loc']} · "
           f"TODO/FIXME: {totals['todo']} · suppressions: {totals['suppression']} · deprecations: {totals['deprecated']}")
     if not is_git:
-        print("no git history: churn is 0, hotspots cannot be ranked; only the most complex files and the markers are shown")
+        print("Git history unavailable: churn unknown, rankings omitted")
     else:
         print(f"history: since {args.since}, {summary['files_changed_in_window']} source files changed")
+    if status == "partial":
+        print("Partial history: observed churn is a lower bound, cold debt omitted")
     print("\n## Hotspots (complex AND frequently changed; refactor these first)")
     if hot:
         print(f"{'score':>5} {'commits':>7} {'authors':>7} {'loc':>6} {'branches':>8}  path")
@@ -217,11 +221,12 @@ def main() -> int:
             print(f"{r['score']:>5.2f} {r['commits']:>7} {r['authors']:>7} {r['loc']:>6} {r['branches']:>8}  {r['path']}")
     else:
         print("none")
-    print("\n## Cold debt (complex but unchanged in the window; low interest)" if is_git
-          else "\n## Most complex files (no history: check churn by hand before ranking)")
-    for r in cold:
+    print("\n## Cold debt (complex but unchanged in the window; low interest)" if status == "complete"
+          else "\n## Most complex files (check churn by hand before ranking)")
+    candidates = cold if status == "complete" else sorted(prod, key=lambda r: -r["branches"])[:args.top]
+    for r in candidates:
         print(f"  {r['loc']:>6} loc {r['branches']:>5} branches  {r['path']}")
-    if not cold:
+    if not candidates:
         print("none")
     print("\n## Debt markers (TODO/FIXME, suppressions, deprecations)")
     for r in markers:

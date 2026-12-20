@@ -18,6 +18,7 @@ Le skill seguono il formato aperto **Agent Skills** (una cartella con `SKILL.md`
 | [`performance-analysis`](skills/performance-analysis/SKILL.md) | "è lento", "ottimizza", query lente, timeout, troppa CPU o memoria, regressioni di performance | Colli di bottiglia con evidenze (profilo, piano di esecuzione, numero di query), modifiche e misure prima → dopo sullo stesso carico, con mediana, p95 e intervallo di confidenza |
 | [`test-gap-analysis`](skills/test-gap-analysis/SKILL.md) | "cosa non è testato?", "aggiungi i test mancanti", copertura di una PR, report di coverage | Gap di test ordinati per rischio, test proposti o scritti nello stile del progetto, copertura prima/dopo e verifica che ogni test fallisca se il comportamento si rompe |
 | [`pr-review`](skills/pr-review/SKILL.md) | "revisiona questa PR", "è sicuro fare merge?", diff o branch prima del merge | Verdetto di merge (BLOCK / MERGE AFTER CHANGES / MERGE), mappa dei rischi del diff e commenti ancorati alle righe modificate, con domande per l'autore |
+| [`secrets-and-config-check`](skills/secrets-and-config-check/SKILL.md) | "ci sono chiavi o password nel codice?", "controlla le configurazioni", Dockerfile, Kubernetes, Terraform, CI, prima di rendere pubblico un repo | Segreti con valore mascherato e piano rotazione → rimozione → prevenzione, configurazioni insicure con ambiente effettivo e CWE, esito del gate |
 
 Le skill si richiamano tra loro: l'analisi passa i finding a `fix-implementation`, la RCA cerca i "fratelli" del bug con `code-analysis`, l'audit consegna i difetti trovati alle altre due, il check di smell e sicurezza passa le vulnerabilità confermate a `fix-implementation`, l'analisi dei test mancanti passa i comportamenti sospetti a `code-analysis` invece di fissarli in un test.
 
@@ -65,6 +66,15 @@ Lo script [`coverage_gaps.py`](skills/test-gap-analysis/scripts/coverage_gaps.py
 ## Revisione delle pull request
 
 `pr-review` guarda **solo quello che la PR cambia** (diff rispetto al merge base) e cerca cosa può rompersi dopo il merge: cambi di comportamento rispetto all'intento dichiarato, contratti rotti (API, schema, eventi, config) cercando i chiamanti fuori dal diff, migrazioni non sicure con deploy a rotazione o rollback, regressioni di sicurezza, retry non idempotenti, test rimossi o indeboliti, dipendenze cambiate. Lo script [`diff_risk.py`](skills/pr-review/scripts/diff_risk.py) (solo libreria standard, sola lettura) legge un diff (`gh pr diff 42 | python3 diff_risk.py -` o `--base origin/main`) e ordina i file per rischio; `--json` e `--fail-on high` lo rendono utilizzabile in CI. I problemi preesistenti non bloccano il merge e vanno in una lista separata.
+
+## Segreti e configurazioni
+
+`secrets-and-config-check` cerca due famiglie di problemi:
+
+- **Segreti** (`SC`): chiavi API, password, token, chiavi private, connection string con credenziali, segreti dei framework, nel codice, nei file di configurazione, nei Dockerfile, nei manifest Kubernetes e Terraform, nei workflow di CI e, su richiesta, nella history git. Ogni candidato viene classificato come segreto reale o come placeholder, valore di esempio, identificatore pubblico o fixture di test. Il valore non viene mai stampato per intero (primi 4 caratteri e lunghezza) e la correzione segue sempre l'ordine rotazione → rimozione → decisione sulla history → prevenzione.
+- **Configurazioni insicure** (`IC`): debug attivo, credenziali di default, verifica TLS disattivata, CORS e cookie permissivi, endpoint di amministrazione esposti, container privilegiati, bucket pubblici, regole di rete aperte, IAM con wildcard, workflow di CI a rischio (`pull_request_target`, input non fidato in `run:`). Per ognuna la skill stabilisce in quale ambiente ha effetto, perché un `DEBUG=True` nel profilo di sviluppo non è un problema.
+
+Lo script [`scan_secrets.py`](skills/secrets-and-config-check/scripts/scan_secrets.py) (solo libreria standard, sola lettura, nessuna chiamata ai provider) trova formati noti, assegnazioni a nomi da segreto, stringhe ad alta entropia e impostazioni insicure; `--history` scansiona tutti i commit, `--fail-on-findings` lo rende utilizzabile in CI, il commento `scan-secrets: allow` sopprime un falso positivo già revisionato.
 
 ## Struttura del repository
 
@@ -115,6 +125,9 @@ npx skills add jbrodo/code-analyzer-skill --skill performance-analysis
 # solo la revisione delle pull request
 npx skills add jbrodo/code-analyzer-skill --skill pr-review
 
+# solo segreti e configurazioni insicure
+npx skills add jbrodo/code-analyzer-skill --skill secrets-and-config-check
+
 # installarne alcune
 npx skills add jbrodo/code-analyzer-skill --skill code-analysis --skill root-cause-analysis
 
@@ -147,6 +160,7 @@ Ogni skill si installa da sola con tutte le sue guide e il suo script: non serve
 | `performance-analysis` | Colli di bottiglia e query lente, con misure prima e dopo |
 | `test-gap-analysis` | Test mancanti ordinati per rischio, con verifica della copertura |
 | `pr-review` | Revisione del solo diff di una PR con i rischi prima del merge |
+| `secrets-and-config-check` | Segreti nel codice e nella history, configurazioni insicure, con gate |
 
 ### Claude Code (plugin)
 ```
@@ -178,6 +192,7 @@ Esempi di richieste:
 - "Esegui il passo 1 del piano per TD1, senza cambiare il comportamento."
 - "Cosa non è testato in `src/billing/`? Proponi i test che mancano."
 - "Questa PR ha test sufficienti? Calcola la copertura delle righe cambiate rispetto a `main`."
+- "Prima di rendere pubblico il repo, controlla che non ci siano chiavi o password, anche nella history."
 
 ## Sviluppo
 
@@ -186,8 +201,10 @@ python3 scripts/sync_shared.py        # dopo ogni modifica in shared/
 python3 scripts/validate_skills.py    # controlli che girano anche in CI
 ```
 
-Per verificare la qualità dopo una modifica, eseguire le skill sui casi di [`evals/`](evals/README.md) e confrontare con `expected.md` (recall, precisione, calibrazione della severità).
+Per preparare i 33 scenari senza esporre le risposte attese, usare `python3 scripts/evaluate.py --prepare /tmp/skill-run` con una cartella nuova. La [guida alle valutazioni](evals/README.md) spiega come misurare selezione, precisione, richiamo e calibrazione e confrontare due versioni.
 
-I casi di `evals/` contengono **difetti e dipendenze volutamente insicuri**: non vanno installati né corretti. In particolare `evals/cases/node-supply-chain` dichiara `lodahs`, un vero pacchetto npm malevolo, per provare `dependency-and-supply-chain-check`: l'avviso Dependabot "alto" su quel `package.json` è atteso e va chiuso come "usato nei test". La CI legge questi file senza mai installarli.
+Dopo il packaging, `python3 scripts/check_distribution.py` verifica gli ZIP estratti. Con `--cli 1.9.0` verifica invece la scoperta e le installazioni isolate tramite npm.
+
+I casi di `evals/` contengono **difetti e configurazioni volutamente insicuri**: non vanno installati, eseguiti né corretti. `evals/cases/node-supply-chain` usa solo nomi sintetici o riferimenti locali per i typosquat, così non dichiara pacchetti malevoli reali e non genera avvisi Dependabot; la CI legge questi file senza mai installarli.
 
 Per aggiungere un linguaggio: creare `shared/languages/<id>.md` con le stesse sezioni delle altre guide, aggiungerlo a `shared/languages/README.md` e alle tabelle `EXTENSIONS`/`COMMANDS` di `detect_stack.py`, poi sincronizzare.

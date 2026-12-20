@@ -20,9 +20,10 @@ Hold everything constant except one dimension and alternate between good and bad
 ## git bisect
 ```bash
 git bisect start <bad-sha> <good-sha>
-git bisect run sh -c '<build> && <test command that exits 0 on good, 1 on bad>'   # exit 125 = skip commit
+git bisect run sh -c '<build> || exit 125; <test command that exits 0 on good, 1 on bad>'   # exit 125 = skip commit
 git bisect log; git bisect reset
 ```
+Skip only when an unrelated prerequisite prevents testing. If the build itself is the symptom, use it as the test. When skipped revisions leave multiple possible first bad commits, report the candidate range and the missing evidence.
 Bisect points to the commit that *exposed* the bug; check whether it introduced the fault or only the trigger.
 
 ## The 5 whys (with a stop rule)

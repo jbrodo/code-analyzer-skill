@@ -6,13 +6,13 @@ This extends `report-format.md` (same conventions: paths relative to the reposit
 
 Use the project's policy if it has one (audit level in CI, Dependabot/Renovate rules, an allow-list, a security policy) and say so. Otherwise:
 
-| Result | Conditions (any one is enough for FAIL; all must hold for PASS) |
+| Result | First matching row wins within scope |
 |---|---|
 | **FAIL** | a package with `malicious` status or a malicious-package advisory · a confirmed typosquat · a dependency-confusion setup on an internal name that exists (or can be registered) on a public registry · a `critical` or `high` vulnerable dependency that is **reachable** or of unknown reachability in runtime code · a committed registry credential · a registry over plain HTTP · in diff mode: a **new** package with install scripts that nobody reviewed, or a new `pull_request_target` checkout of PR code |
-| **PASS WITH CONDITIONS** | no FAIL condition, but: `medium` vulnerabilities, `high` ones shown not reachable or dev-only, `suspicious` packages still open, floating versions or a missing lock file in an application, third-party actions or images not pinned, `curl \| sh` in CI |
-| **PASS** | no open vulnerability above `low` in runtime code, every flagged package `trusted`, lock files committed and used in CI, nothing floating |
+| **PASS WITH CONDITIONS** | Incomplete checks (including unavailable advisories), any remaining vulnerability rated `medium` or higher, including unreachable or dev-only findings, `suspicious` packages still open, floating versions or a missing lock file in an application, third-party actions or images not pinned, `curl \| sh` in CI |
+| **PASS** | Otherwise. Document accepted exceptions and their rationale. |
 
-The gate judges what is in scope: in diff mode, pre-existing items do not fail the gate (list them separately). If known vulnerabilities could not be checked (no network, no tool), the best possible verdict is **PASS WITH CONDITIONS**, with "vulnerabilities not checked" as the condition.
+The gate judges what is in scope: in diff mode, pre-existing items do not fail the gate (list them separately). If advisory checks were unavailable, always state "vulnerabilities not checked" even when another finding fails the gate.
 
 ## Template
 

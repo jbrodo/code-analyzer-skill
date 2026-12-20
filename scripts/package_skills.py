@@ -14,10 +14,13 @@ def main() -> int:
     dist.mkdir(exist_ok=True)
     for skill in sorted(p for p in (ROOT / "skills").iterdir() if (p / "SKILL.md").is_file()):
         target = dist / f"{skill.name}.zip"
-        with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zf:
+        with zipfile.ZipFile(target, "w") as zf:
             for f in sorted(skill.rglob("*")):
                 if f.is_file() and "__pycache__" not in f.parts:
-                    zf.write(f, Path(skill.name) / f.relative_to(skill))
+                    entry = zipfile.ZipInfo(f.relative_to(skill.parent).as_posix())
+                    entry.create_system = 3
+                    entry.external_attr = (0o100755 if f.suffix == ".py" else 0o100644) << 16
+                    zf.writestr(entry, f.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
         print(f"wrote {target.relative_to(ROOT)}")
     return 0
 

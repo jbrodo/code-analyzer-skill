@@ -47,6 +47,6 @@ This extends `report-format.md` (same conventions: paths relative to the reposit
 
 ## Conventions
 - Severity uses `severity-rubric.md` adapted to impact: `critical` = outage, timeouts or OOM on a common path; `high` = misses the SLO or target on a common path, or grows super-linearly with data that is growing; `medium` = measurable waste on a hot path; `low` = small constant-factor gain. Do not report `low` items unless asked.
-- Label every item **measured** or **estimated**. Measured items have before and after numbers from the same method.
+- Label every item **measured** or **estimated**. For plan interpretation and profiling, cite the supplied plan or observed baseline and omit unavailable comparisons. A measured improvement requires before and after numbers from the same method.
 - Quote raw evidence: profiler output lines, plan lines, query logs. Never round away the noise: give `n` and the spread.
 - When a change was tried and did not help, list it in one line ("tried X: no significant change, reverted") so nobody tries it again.
