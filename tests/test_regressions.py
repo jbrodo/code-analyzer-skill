@@ -200,3 +200,40 @@ class RegressionTests(unittest.TestCase):
                 (self.root / "b.txt").write_text(sample)
                 p = self.cli("bench_compare", "compare", "a.txt", "b.txt", "--fail-on-regression")
                 self.assertEqual(p.returncode, expected, p.stderr)
+
+    def test_benchmark_output_guard(self):
+        runs = {}
+        for name, text in [("before", "total 42"), ("same", "total 42"), ("changed", "total 41")]:
+            p = self.cli("bench_compare", "run", "--name", name, "--runs", "3", "--warmup", "0",
+                         "--out", f"{name}.json", "--", sys.executable, "-c", f"print({text!r})")
+            self.assertEqual(p.returncode, 0, p.stderr)
+            runs[name] = json.loads((self.root / f"{name}.json").read_text())
+        self.assertTrue(runs["before"]["output_stable"])
+        self.assertIsNotNone(runs["before"]["cpu_ms"])
+        for after, expected in [("same", 0), ("changed", 1)]:
+            with self.subTest(after=after):
+                p = self.cli("bench_compare", "compare", "before.json", f"{after}.json",
+                             "--require-same-output", "--json")
+                self.assertEqual(p.returncode, expected, p.stderr)
+                self.assertEqual(json.loads(p.stdout)["same_output"], after == "same")
+
+    def test_benchmark_report_figures(self):
+        (self.root / "a.txt").write_text("6150\n6151\n6152\n6149\n6153\n")
+        (self.root / "b.txt").write_text("123\n124\n122\n123\n125\n")
+        (self.root / "profile.txt").write_text("72003 calls, 99.1% in execute\n")
+        table = self.cli("bench_compare", "table", "a.txt", "b.txt")
+        self.assertEqual(table.returncode, 0, table.stderr)
+        report = ("# Result\n" + table.stdout +
+                  "Median 6.15 s -> 123 ms, 6,151 ms before, speedup x50.0, 99.1% of the time in execute.\n"
+                  "Also 98% faster at p95, 95% CI shown above.\n"
+                  "Invented: after 120 ms, speedup ×60.\n"
+                  "P5 would save about ~40 ms (estimate).\n"
+                  "## Estimated, not measured\n| P6 | 12 ms |\n")
+        (self.root / "report.md").write_text(report)
+        p = self.cli("bench_compare", "verify", "report.md", "a.txt", "b.txt",
+                     "--evidence", "profile.txt", "--json")
+        self.assertEqual(p.returncode, 1, p.stderr)
+        untraced = {u["figure"] for u in json.loads(p.stdout)["untraced"]}
+        self.assertEqual(untraced, {"120 ms", "×60"})
+        p = self.cli("bench_compare", "verify", "report.md", "a.txt", "--json")
+        self.assertIn("x50.0", {u["figure"] for u in json.loads(p.stdout)["untraced"]})

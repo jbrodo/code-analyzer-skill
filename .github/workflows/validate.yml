@@ -38,7 +38,9 @@ jobs:
         run: |
           s=skills/performance-analysis/scripts/bench_compare.py
           python3 $s run --name before --runs 5 --warmup 1 --out before.json -- python3 -c "pass"
-          python3 $s compare before.json before.json
+          python3 $s compare before.json before.json --require-same-output
+          python3 $s table before.json before.json > table.md
+          python3 $s verify table.md before.json before.json
       - name: Regression tests including benchmark exit codes
         run: python3 -m unittest discover -s tests -v
       - name: Coverage gaps reads every report of the eval case alike
