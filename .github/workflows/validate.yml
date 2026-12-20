@@ -39,12 +39,12 @@ jobs:
         run: |
           out="$(npx -y skills@latest add ./ --list 2>&1)"
           echo "$out"
-          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check; do
+          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check tech-debt-refactoring; do
             echo "$out" | grep -q "$s" || { echo "missing skill: $s"; exit 1; }
           done
       - name: Each skill installs on its own
         run: |
-          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check; do
+          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check tech-debt-refactoring; do
             dir="$(mktemp -d)"
             (cd "$dir" && npx -y skills@latest add "$GITHUB_WORKSPACE" --skill "$s" -a claude-code -y --copy)
             test -f "$dir/.claude/skills/$s/SKILL.md"
