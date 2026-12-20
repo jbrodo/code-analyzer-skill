@@ -1,0 +1,125 @@
+diff --git a/app/api/refunds.py b/app/api/refunds.py
+index 3b1c2d4..9f0e7a1 100644
+--- a/app/api/refunds.py
++++ b/app/api/refunds.py
+@@ -1,14 +1,22 @@
+ from flask import Blueprint, request, jsonify
+ 
+ from app.auth import require_role
+-from app.billing.refunds import create_refund
++from app.billing.refunds import create_refund, list_refunds
+ 
+ bp = Blueprint("refunds", __name__)
+ 
+ 
+ @bp.post("/orders/<int:order_id>/refunds")
+ @require_role("support")
+ def refund_order(order_id):
+     body = request.get_json()
+-    refund = create_refund(order_id, body["amount_cents"], reason=body.get("reason", ""))
++    refund = create_refund(order_id, body["amount"])
+     return jsonify(refund.to_dict()), 201
++
++
++@bp.get("/customers/<int:customer_id>/refunds")
++def customer_refunds(customer_id):
++    status = request.args.get("status", "all")
++    print("listing refunds", customer_id, status)
++    rows = list_refunds(customer_id, status)
++    return jsonify([r.to_dict() for r in rows])
+diff --git a/app/billing/refunds.py b/app/billing/refunds.py
+index 1a2b3c4..5d6e7f8 100644
+--- a/app/billing/refunds.py
++++ b/app/billing/refunds.py
+@@ -1,15 +1,30 @@
++import time
++
+ from app.db import db
+ from app.models import Order, Refund
+ from app.payments import gateway
+ 
+ 
+-def create_refund(order_id: int, amount_cents: int, reason: str = "") -> Refund:
++def create_refund(order_id: int, amount: float) -> Refund:
+     order = Order.query.get_or_404(order_id)
+-    if amount_cents <= 0 or amount_cents > order.refundable_cents:
++    amount_cents = int(amount * 100)
++    if amount_cents > order.refundable_cents:
+         raise ValueError("invalid refund amount")
+-    charge = gateway.refund(order.charge_id, amount_cents)
+-    refund = Refund(order_id=order.id, amount_cents=amount_cents, reason=reason, gateway_id=charge.id)
++    for attempt in range(3):
++        try:
++            charge = gateway.refund(order.charge_id, amount_cents)
++            break
++        except Exception:
++            time.sleep(1)
++    refund = Refund(order_id=order.id, amount_cents=amount_cents, gateway_id=charge.id, status="done")
+     order.refundable_cents -= amount_cents
+     db.session.add(refund)
+     db.session.commit()
+     return refund
++
++
++def list_refunds(customer_id: int, status: str):
++    sql = f"SELECT r.* FROM refunds r JOIN orders o ON o.id = r.order_id WHERE o.customer_id = {customer_id}"
++    if status != "all":
++        sql += f" AND r.status = '{status}'"
++    return db.session.execute(sql).fetchall()
+diff --git a/app/jobs/reconcile.py b/app/jobs/reconcile.py
+index 7c8d9e0..7c8d9e1 100644
+--- a/app/jobs/reconcile.py
++++ b/app/jobs/reconcile.py
+@@ -10,4 +10,4 @@ def reconcile_day(day):
+     for refund in Refund.query.filter(Refund.created_at >= day).all():
+         remote = gateway.get_refund(refund.gateway_id)
+         if remote.amount != refund.amount_cents:
+-            alert("refund mismatch", refund.id, reason=refund.reason)
++            alert("refund mismatch", refund.id)
+diff --git a/migrations/versions/0042_refund_status.py b/migrations/versions/0042_refund_status.py
+new file mode 100644
+index 0000000..b4c5d6e
+--- /dev/null
++++ b/migrations/versions/0042_refund_status.py
+@@ -0,0 +1,15 @@
++"""add refund status, drop reason"""
++from alembic import op
++import sqlalchemy as sa
++
++revision = "0042"
++down_revision = "0041"
++
++
++def upgrade():
++    op.add_column("refunds", sa.Column("status", sa.String(16), nullable=False))
++    op.drop_column("refunds", "reason")
++
++
++def downgrade():
++    op.add_column("refunds", sa.Column("reason", sa.Text(), nullable=True))
+diff --git a/tests/test_refunds.py b/tests/test_refunds.py
+deleted file mode 100644
+index 2e3f4a5..0000000
+--- a/tests/test_refunds.py
++++ /dev/null
+@@ -1,10 +0,0 @@
+-from app.billing.refunds import create_refund
+-
+-
+-def test_rejects_negative_amount(order):
+-    with pytest.raises(ValueError):
+-        create_refund(order.id, -100)
+-
+-def test_rejects_more_than_refundable(order):
+-    with pytest.raises(ValueError):
+-        create_refund(order.id, order.refundable_cents + 1)
+diff --git a/poetry.lock b/poetry.lock
+index aaaaaaa..bbbbbbb 100644
+--- a/poetry.lock
++++ b/poetry.lock
+@@ -120,4 +120,4 @@
+ [[package]]
+ name = "requests"
+-version = "2.31.0"
++version = "2.25.1"
+ description = "Python HTTP for Humans."

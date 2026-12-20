@@ -17,6 +17,7 @@ Le skill seguono il formato aperto **Agent Skills** (una cartella con `SKILL.md`
 | [`tech-debt-refactoring`](skills/tech-debt-refactoring/SKILL.md) | "quanto debito tecnico abbiamo?", "cosa rifattorizzo per primo?", piano di refactoring, modernizzazione di codice legacy | Inventario del debito con interesse e costo stimati da evidenze (churn × complessità, difetti), priorità per quadranti e piano a fasi con passi di refactoring sicuri, test di caratterizzazione e criteri di uscita misurabili |
 | [`performance-analysis`](skills/performance-analysis/SKILL.md) | "è lento", "ottimizza", query lente, timeout, troppa CPU o memoria, regressioni di performance | Colli di bottiglia con evidenze (profilo, piano di esecuzione, numero di query), modifiche e misure prima → dopo sullo stesso carico, con mediana, p95 e intervallo di confidenza |
 | [`test-gap-analysis`](skills/test-gap-analysis/SKILL.md) | "cosa non è testato?", "aggiungi i test mancanti", copertura di una PR, report di coverage | Gap di test ordinati per rischio, test proposti o scritti nello stile del progetto, copertura prima/dopo e verifica che ogni test fallisca se il comportamento si rompe |
+| [`pr-review`](skills/pr-review/SKILL.md) | "revisiona questa PR", "è sicuro fare merge?", diff o branch prima del merge | Verdetto di merge (BLOCK / MERGE AFTER CHANGES / MERGE), mappa dei rischi del diff e commenti ancorati alle righe modificate, con domande per l'autore |
 | [`secrets-and-config-check`](skills/secrets-and-config-check/SKILL.md) | "ci sono chiavi o password nel codice?", "controlla le configurazioni", Dockerfile, Kubernetes, Terraform, CI, prima di rendere pubblico un repo | Segreti con valore mascherato e piano rotazione → rimozione → prevenzione, configurazioni insicure con ambiente effettivo e CWE, esito del gate |
 
 Le skill si richiamano tra loro: l'analisi passa i finding a `fix-implementation`, la RCA cerca i "fratelli" del bug con `code-analysis`, l'audit consegna i difetti trovati alle altre due, il check di smell e sicurezza passa le vulnerabilità confermate a `fix-implementation`, l'analisi dei test mancanti passa i comportamenti sospetti a `code-analysis` invece di fissarli in un test.
@@ -61,6 +62,10 @@ Lo script [`supply_chain_scan.py`](skills/dependency-and-supply-chain-check/scri
 `test-gap-analysis` misura la copertura con il comando del progetto (righe e branch), legge il report, guarda oltre la copertura (codice eseguito ma senza asserzioni, error path, valori limite, integrazioni solo mockate), ordina i gap per rischio e propone i test, oppure li scrive se richiesto. Poi verifica: i test passano in più esecuzioni, la copertura sale sulle righe promesse e ogni test fallisce se si rompe la riga che protegge. Se il comportamento attuale sembra sbagliato non lo fissa in un test ma lo segnala come difetto sospetto.
 
 Lo script [`coverage_gaps.py`](skills/test-gap-analysis/scripts/coverage_gaps.py) (solo libreria standard, sola lettura) legge LCOV, Cobertura, JaCoCo, Clover, Go coverprofile, coverage.py JSON, Istanbul e SimpleCov e riporta righe e branch non coperti per file; `--diff origin/main` calcola la copertura delle sole righe cambiate, `--source` elenca i file mai caricati dai test, `--compare` mostra cosa hanno coperto i nuovi test e `--fail-under` lo rende utilizzabile in CI.
+
+## Revisione delle pull request
+
+`pr-review` guarda **solo quello che la PR cambia** (diff rispetto al merge base) e cerca cosa può rompersi dopo il merge: cambi di comportamento rispetto all'intento dichiarato, contratti rotti (API, schema, eventi, config) cercando i chiamanti fuori dal diff, migrazioni non sicure con deploy a rotazione o rollback, regressioni di sicurezza, retry non idempotenti, test rimossi o indeboliti, dipendenze cambiate. Lo script [`diff_risk.py`](skills/pr-review/scripts/diff_risk.py) (solo libreria standard, sola lettura) legge un diff (`gh pr diff 42 | python3 diff_risk.py -` o `--base origin/main`) e ordina i file per rischio; `--json` e `--fail-on high` lo rendono utilizzabile in CI. I problemi preesistenti non bloccano il merge e vanno in una lista separata.
 
 ## Segreti e configurazioni
 
@@ -117,6 +122,9 @@ npx skills add jbrodo/code-analyzer-skill --skill test-gap-analysis
 # solo l'analisi delle performance (colli di bottiglia e query lente)
 npx skills add jbrodo/code-analyzer-skill --skill performance-analysis
 
+# solo la revisione delle pull request
+npx skills add jbrodo/code-analyzer-skill --skill pr-review
+
 # solo segreti e configurazioni insicure
 npx skills add jbrodo/code-analyzer-skill --skill secrets-and-config-check
 
@@ -151,6 +159,7 @@ Ogni skill si installa da sola con tutte le sue guide e il suo script: non serve
 | `tech-debt-refactoring` | Piano di riduzione del debito tecnico con priorità e refactoring incrementale |
 | `performance-analysis` | Colli di bottiglia e query lente, con misure prima e dopo |
 | `test-gap-analysis` | Test mancanti ordinati per rischio, con verifica della copertura |
+| `pr-review` | Revisione del solo diff di una PR con i rischi prima del merge |
 | `secrets-and-config-check` | Segreti nel codice e nella history, configurazioni insicure, con gate |
 
 ### Claude Code (plugin)
@@ -177,6 +186,7 @@ Esempi di richieste:
 - "Questa PR di Dependabot è sicura da unire?"
 - "L'endpoint `/reports` è lento: trova il collo di bottiglia e misura prima e dopo la correzione."
 - "Questa query ci mette 4 secondi: ecco l'`EXPLAIN ANALYZE`, cosa manca?"
+- "Revisiona la PR #42: ci sono rischi a fare merge?"
 - "Ci sono dipendenze cicliche o violazioni dei layer `api → service → domain` in `src/`?"
 - "Dove si concentra il debito tecnico di questo repository? Dammi un piano di riduzione con priorità per il 20% di due sprint."
 - "Esegui il passo 1 del piano per TD1, senza cambiare il comportamento."
