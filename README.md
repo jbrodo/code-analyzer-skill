@@ -45,17 +45,55 @@ evals/cases/               # programmi con bug seminati + finding attesi
 
 ## Installazione
 
-**Claude Code (plugin):**
+### Con `npx skills add` (qualsiasi agente)
+
+Il repository è compatibile con la CLI [`skills`](https://github.com/vercel-labs/skills), che installa le skill per Claude Code, Codex, Cursor, OpenCode e molti altri agenti. Serve solo Node.js.
+
+```bash
+# vedere le skill disponibili senza installare
+npx skills add https://github.com/jbrodo/code-analyzer-skill --list
+
+# installare una sola skill
+npx skills add https://github.com/jbrodo/code-analyzer-skill --skill code-analysis
+
+# installarne alcune
+npx skills add jbrodo/code-analyzer-skill --skill code-analysis --skill root-cause-analysis
+
+# installarle tutte
+npx skills add jbrodo/code-analyzer-skill --all
+```
+
+Opzioni utili:
+- `-a claude-code` (o `-a codex`, `-a cursor`, …) sceglie l'agente; senza, la CLI chiede.
+- `-g` installa per l'utente invece che nel progetto corrente.
+- `-y` salta le conferme (utile negli script e in CI).
+- `jbrodo/code-analyzer-skill@<tag>` installa una versione precisa.
+
+Esempio non interattivo per Claude Code, solo nel progetto corrente:
+```bash
+npx skills add jbrodo/code-analyzer-skill --skill code-analysis -a claude-code -y
+```
+
+Ogni skill si installa da sola con tutte le sue guide e il suo script: non serve installare le altre. Per aggiornare: `npx skills update`.
+
+| Nome per `--skill` | Cosa fa |
+|---|---|
+| `code-analysis` | Analisi del codice e report dei difetti |
+| `root-cause-analysis` | Root cause analysis da un sintomo |
+| `fix-implementation` | Implementazione di correzioni testate |
+| `best-practices-audit` | Verifica delle best practice con scorecard |
+
+### Claude Code (plugin)
 ```
 /plugin marketplace add jbrodo/code-analyzer-skill
 /plugin install code-analyzer@code-analyzer-skill
 ```
 
-**Claude Code (copia manuale):** copiare le cartelle di `skills/` in `~/.claude/skills/` (personali) o in `.claude/skills/` del progetto.
+### Copia manuale
+Copiare le cartelle di `skills/` in `~/.claude/skills/` (personali), in `.claude/skills/` del progetto, o dove l'agente cerca le skill (per molti `.agents/skills/`).
 
-**Claude.ai:** `python3 scripts/package_skills.py`, poi caricare i file `dist/*.zip` in Impostazioni → Capabilities → Skills.
-
-**Altri agenti:** copiare le cartelle di `skills/` dove l'agente cerca le skill (per molti è `.agents/skills/` o la cartella indicata nella sua documentazione).
+### Claude.ai
+`python3 scripts/package_skills.py`, poi caricare i file `dist/*.zip` in Impostazioni → Capabilities → Skills.
 
 ## Uso
 
