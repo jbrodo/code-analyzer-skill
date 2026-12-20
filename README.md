@@ -1,6 +1,6 @@
 # code-analyzer-skill
 
-Skill per agenti LLM che analizzano codice in **qualsiasi linguaggio**: trovano difetti, fanno root cause analysis, propongono e implementano correzioni, verificano l'applicazione delle best practice e validano code smell, architectural smell, security issue e security hotspot.
+Skill per agenti LLM che analizzano codice in **qualsiasi linguaggio**: trovano difetti, fanno root cause analysis, propongono e implementano correzioni, verificano l'applicazione delle best practice e validano code smell, architectural smell, security issue e security hotspot, trovano il codice non testato e propongono i test mancanti.
 
 Le skill seguono il formato aperto **Agent Skills** (una cartella con `SKILL.md` + risorse), quindi funzionano con Claude Code, Claude.ai / Claude API e con gli altri agenti che leggono `SKILL.md`. I testi delle skill sono in inglese, perché è la lingua in cui gli agenti le attivano e le seguono in modo più affidabile; i report possono essere chiesti in italiano.
 
@@ -16,9 +16,10 @@ Le skill seguono il formato aperto **Agent Skills** (una cartella con `SKILL.md`
 | [`smell-and-security-check`](skills/smell-and-security-check/SKILL.md) | "valida code smell / architectural smell", "ci sono vulnerabilità o security hotspot?", quality gate su PR | Esito del quality gate (FAIL / PASS WITH CONDITIONS / PASS) con code smell, architectural smell, security issue (CWE, OWASP Top 10 2021 e 2025) e hotspot revisionati (safe / to-fix / to-review) |
 | [`tech-debt-refactoring`](skills/tech-debt-refactoring/SKILL.md) | "quanto debito tecnico abbiamo?", "cosa rifattorizzo per primo?", piano di refactoring, modernizzazione di codice legacy | Inventario del debito con interesse e costo stimati da evidenze (churn × complessità, difetti), priorità per quadranti e piano a fasi con passi di refactoring sicuri, test di caratterizzazione e criteri di uscita misurabili |
 | [`performance-analysis`](skills/performance-analysis/SKILL.md) | "è lento", "ottimizza", query lente, timeout, troppa CPU o memoria, regressioni di performance | Colli di bottiglia con evidenze (profilo, piano di esecuzione, numero di query), modifiche e misure prima → dopo sullo stesso carico, con mediana, p95 e intervallo di confidenza |
+| [`test-gap-analysis`](skills/test-gap-analysis/SKILL.md) | "cosa non è testato?", "aggiungi i test mancanti", copertura di una PR, report di coverage | Gap di test ordinati per rischio, test proposti o scritti nello stile del progetto, copertura prima/dopo e verifica che ogni test fallisca se il comportamento si rompe |
 | [`pr-review`](skills/pr-review/SKILL.md) | "revisiona questa PR", "è sicuro fare merge?", diff o branch prima del merge | Verdetto di merge (BLOCK / MERGE AFTER CHANGES / MERGE), mappa dei rischi del diff e commenti ancorati alle righe modificate, con domande per l'autore |
 
-Le skill si richiamano tra loro: l'analisi passa i finding a `fix-implementation`, la RCA cerca i "fratelli" del bug con `code-analysis`, l'audit consegna i difetti trovati alle altre due, il check di smell e sicurezza passa le vulnerabilità confermate a `fix-implementation`.
+Le skill si richiamano tra loro: l'analisi passa i finding a `fix-implementation`, la RCA cerca i "fratelli" del bug con `code-analysis`, l'audit consegna i difetti trovati alle altre due, il check di smell e sicurezza passa le vulnerabilità confermate a `fix-implementation`, l'analisi dei test mancanti passa i comportamenti sospetti a `code-analysis` invece di fissarli in un test.
 
 ## Copertura dei linguaggi
 
@@ -54,6 +55,12 @@ Lo script [`supply_chain_scan.py`](skills/dependency-and-supply-chain-check/scri
 ## Debito tecnico e refactoring
 
 `tech-debt-refactoring` tratta il debito come un costo con **interesse** (quanto costa oggi a ogni modifica) e **capitale** (lo sforzo per eliminarlo), e accetta solo voci con evidenze. Copre otto categorie (codice, design e architettura, test, dipendenze e piattaforma, build e CI, documentazione, operatività, dati e schema), assegna a ogni voce un punteggio di priorità e un quadrante (subito, da pianificare, opportunistico, accettato) e produce un piano a fasi: quick win, prossimi sprint, interventi strutturali. Ogni passo di refactoring ha prima la sua rete di sicurezza (test esistenti o di caratterizzazione), è piccolo e non cambia il comportamento; per i cambi grandi la skill usa strangler fig, branch by abstraction, expand-contract e metodo Mikado. Lo script [`debt_hotspots.py`](skills/tech-debt-refactoring/scripts/debt_hotspots.py) (solo libreria standard, sola lettura) ordina i file per churn × complessità da `git log` e conta TODO/FIXME, soppressioni dei linter e deprecazioni.
+
+## Test mancanti e copertura
+
+`test-gap-analysis` misura la copertura con il comando del progetto (righe e branch), legge il report, guarda oltre la copertura (codice eseguito ma senza asserzioni, error path, valori limite, integrazioni solo mockate), ordina i gap per rischio e propone i test, oppure li scrive se richiesto. Poi verifica: i test passano in più esecuzioni, la copertura sale sulle righe promesse e ogni test fallisce se si rompe la riga che protegge. Se il comportamento attuale sembra sbagliato non lo fissa in un test ma lo segnala come difetto sospetto.
+
+Lo script [`coverage_gaps.py`](skills/test-gap-analysis/scripts/coverage_gaps.py) (solo libreria standard, sola lettura) legge LCOV, Cobertura, JaCoCo, Clover, Go coverprofile, coverage.py JSON, Istanbul e SimpleCov e riporta righe e branch non coperti per file; `--diff origin/main` calcola la copertura delle sole righe cambiate, `--source` elenca i file mai caricati dai test, `--compare` mostra cosa hanno coperto i nuovi test e `--fail-under` lo rende utilizzabile in CI.
 
 ## Revisione delle pull request
 
@@ -99,6 +106,9 @@ npx skills add jbrodo/code-analyzer-skill --skill smell-and-security-check
 # solo il piano di riduzione del debito tecnico e refactoring
 npx skills add jbrodo/code-analyzer-skill --skill tech-debt-refactoring
 
+# solo la ricerca dei test mancanti con verifica della copertura
+npx skills add jbrodo/code-analyzer-skill --skill test-gap-analysis
+
 # solo l'analisi delle performance (colli di bottiglia e query lente)
 npx skills add jbrodo/code-analyzer-skill --skill performance-analysis
 
@@ -135,6 +145,7 @@ Ogni skill si installa da sola con tutte le sue guide e il suo script: non serve
 | `smell-and-security-check` | Validazione di code smell, architectural smell, security issue e hotspot con quality gate |
 | `tech-debt-refactoring` | Piano di riduzione del debito tecnico con priorità e refactoring incrementale |
 | `performance-analysis` | Colli di bottiglia e query lente, con misure prima e dopo |
+| `test-gap-analysis` | Test mancanti ordinati per rischio, con verifica della copertura |
 | `pr-review` | Revisione del solo diff di una PR con i rischi prima del merge |
 
 ### Claude Code (plugin)
@@ -165,6 +176,8 @@ Esempi di richieste:
 - "Ci sono dipendenze cicliche o violazioni dei layer `api → service → domain` in `src/`?"
 - "Dove si concentra il debito tecnico di questo repository? Dammi un piano di riduzione con priorità per il 20% di due sprint."
 - "Esegui il passo 1 del piano per TD1, senza cambiare il comportamento."
+- "Cosa non è testato in `src/billing/`? Proponi i test che mancano."
+- "Questa PR ha test sufficienti? Calcola la copertura delle righe cambiate rispetto a `main`."
 
 ## Sviluppo
 
