@@ -1,0 +1,21 @@
+{
+  "name": "invoice-portal",
+  "version": "1.4.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "postinstall": "node scripts/setup.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "lodahs": "^4.17.21",
+    "jsonwebtoken": "9.0.2",
+    "pdf-render": "*",
+    "left-pad-utils": "latest",
+    "invoice-theme": "github:acme-corp/invoice-theme#main",
+    "@acme/billing-core": "^2.1.0"
+  },
+  "devDependencies": {
+    "jest": "29.7.0"
+  }
+}
