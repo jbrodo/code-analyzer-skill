@@ -3,6 +3,8 @@ name: validate-skills
 on:
   push:
   pull_request:
+  schedule:
+    - cron: "20 6 * * 1"
 
 jobs:
   validate:
@@ -51,6 +53,11 @@ jobs:
           python3 -c "import json; d = json.load(open('secrets.json')); r = {(i['file'], i['rule']) for i in d['findings']}; assert len([i for i in d['findings'] if i['kind'] == 'secret']) == 4 and ('deploy/main.tf', 'public-bucket') in r and ('app/client.py', 'tls-verify-disabled') in r and not any(i['line'] in (15, 17) for i in d['findings'] if i['file'] == 'app/settings.py'), d"
           python3 skills/secrets-and-config-check/scripts/scan_secrets.py skills --fail-on-findings
 
+      - name: Verify extracted packages
+        run: |
+          python3 scripts/package_skills.py
+          python3 scripts/check_distribution.py
+
   npx-skills-add:
     runs-on: ubuntu-latest
     needs: validate
@@ -62,20 +69,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: All skills are discoverable
-        run: |
-          out="$(npx -y skills@latest add ./ --list 2>&1)"
-          echo "$out"
-          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check tech-debt-refactoring performance-analysis dependency-and-supply-chain-check test-gap-analysis pr-review secrets-and-config-check; do
-            echo "$out" | grep -q "$s" || { echo "missing skill: $s"; exit 1; }
-          done
-      - name: Each skill installs on its own
-        run: |
-          for s in code-analysis root-cause-analysis fix-implementation best-practices-audit smell-and-security-check tech-debt-refactoring performance-analysis dependency-and-supply-chain-check test-gap-analysis pr-review secrets-and-config-check; do
-            dir="$(mktemp -d)"
-            (cd "$dir" && npx -y skills@latest add "$GITHUB_WORKSPACE" --skill "$s" -a claude-code -y --copy)
-            test -f "$dir/.claude/skills/$s/SKILL.md"
-            test -f "$dir/.claude/skills/$s/references/languages/generic.md"
-            python3 "$dir/.claude/skills/$s/scripts/detect_stack.py" "$GITHUB_WORKSPACE" > /dev/null
-            echo "ok: $s"
-          done
+      - name: Verify isolated installations
+        run: python3 scripts/check_distribution.py --cli 1.9.0
+
+  latest-cli:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: python3 scripts/check_distribution.py --cli latest

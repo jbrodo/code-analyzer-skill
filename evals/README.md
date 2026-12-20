@@ -2,8 +2,24 @@
 
 Small programs with seeded defects and the findings a good run must produce. Use them to check a skill after editing it, or to compare models/agents.
 
-Run (manual): point an agent with the skills installed at a case folder, e.g.
-"Analyze `evals/cases/go-worker` with the code-analysis skill", then score the report against `expected.md`:
+## Blind evaluations
+
+Run `python3 scripts/evaluate.py --prepare /tmp/skill-run` with a fresh destination outside the checkout. The 33 prompts cover direct requests, ambiguous requests and negative controls for each skill. Existing language-specific examples outside the matrix remain available for manual review.
+
+1. Give the evaluator only the installed skills, one prompt from `prompts.json` and its matching input folder. Use a fresh session per request. Keep this repository and the scoring key outside its workspace. Use the same model, tools and inputs across revisions. Record those details with the run.
+2. Collect choices in an object such as `{"q01": "code-analysis", "q02": null}` with one entry per ID. Use null for deliberate abstention. Preserve each answer separately, outside the input folders.
+3. Run `python3 scripts/evaluate.py --check-files /tmp/skill-run` before scoring. Any unexpected added, removed or modified file fails the check. Python bytecode is ignored. This compares final files, so use read-only mounts or an external monitor to detect transient writes.
+4. An independent reviewer uses `scenarios.json` and the matching private `expected.md`. Score only the requested scope. Negative controls require the narrower response, not the full case rubric. Mark `passed` false for incorrect verdicts, unauthorized edits, invented measurements or missed critical requirements. Review extra findings manually.
+5. Run `python3 scripts/evaluate.py --score choices.json --baseline previous-choices.json --reviews reviews.json`. Both optional inputs may be omitted. Baselines compare routing on identical IDs. Save the output per revision to compare reviewed quality. Exit 1 signals wrong routing or failed reviews. Missing reviews do not count as successes. Require all 33 reviews before claiming full behavioural coverage.
+
+Example reviewer entry, with counts for distinct findings only
+
+```json
+{"q01": {"expected": 4, "matched": 3, "valid_extra": 1, "false_positive": 1,
+         "rated": 3, "calibrated": 2, "passed": true}}
+```
+
+Use zero counts for verdict-only checks. Metrics with zero denominators are null. Results are grouped by the skill being tested, including its negative controls. The 14 case folders include standalone manual cases. Keep answer keys away from the agent in manual runs too.
 
 - **Recall** — expected findings reported (location within ±2 lines, same defect).
 - **Precision** — reported findings that are real (not in the list but correct counts as real).
@@ -12,6 +28,10 @@ Run (manual): point an agent with the skills installed at a case folder, e.g.
 
 | Case | Language | Main themes |
 |---|---|---|
+| `standards` | Python | Weighted compliance score and excluded categories |
+| `discount` | Python | Proposed correction preserving zero and the default |
+| `rounding` | Python | Reproduction and diagnosis of truncation |
+| `maintenance` | CSV | Refactoring priorities from churn, incidents and complexity |
 | `python-orders` | Python | SQL injection, swallowed errors, mutable default, money |
 | `typescript-upload` | TypeScript/Node | Command injection, XSS, async misuse, double response |
 | `go-worker` | Go | Data race, nil deref, SQL injection, HTTP timeouts |

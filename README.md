@@ -201,6 +201,8 @@ python3 scripts/sync_shared.py        # dopo ogni modifica in shared/
 python3 scripts/validate_skills.py    # controlli che girano anche in CI
 ```
 
-Per verificare la qualità dopo una modifica, eseguire le skill sui casi di [`evals/`](evals/README.md) e confrontare con `expected.md` (recall, precisione, calibrazione della severità).
+Per preparare i 33 scenari senza esporre le risposte attese, usare `python3 scripts/evaluate.py --prepare /tmp/skill-run` con una cartella nuova. La [guida alle valutazioni](evals/README.md) spiega come misurare selezione, precisione, richiamo e calibrazione e confrontare due versioni.
+
+Dopo il packaging, `python3 scripts/check_distribution.py` verifica gli ZIP estratti. Con `--cli 1.9.0` verifica invece la scoperta e le installazioni isolate tramite npm.
 
 Per aggiungere un linguaggio: creare `shared/languages/<id>.md` con le stesse sezioni delle altre guide, aggiungerlo a `shared/languages/README.md` e alle tabelle `EXTENSIONS`/`COMMANDS` di `detect_stack.py`, poi sincronizzare.
