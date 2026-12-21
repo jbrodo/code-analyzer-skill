@@ -29,6 +29,8 @@ jobs:
           python3 skills/smell-and-security-check/scripts/dependency_graph.py evals/cases/python-shop --layers "api,infrastructure,domain" --json > graph.json
           python3 -c "import json; d = json.load(open('graph.json')); assert len(d['cycles']) == 1 and len(d['layer_violations']) == 1, d"
           python3 skills/smell-and-security-check/scripts/dependency_graph.py . > /dev/null
+      # evals/cases/node-supply-chain is intentionally unsafe: it is only read by the
+      # scanner, never installed or built.
       - name: Supply-chain scan finds the seeded risks
         run: |
           python3 skills/dependency-and-supply-chain-check/scripts/supply_chain_scan.py evals/cases/node-supply-chain --json > supply.json

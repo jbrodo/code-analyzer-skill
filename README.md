@@ -205,6 +205,8 @@ Per preparare i 33 scenari senza esporre le risposte attese, usare `python3 scri
 
 Dopo il packaging, `python3 scripts/check_distribution.py` verifica gli ZIP estratti. Con `--cli 1.9.0` verifica invece la scoperta e le installazioni isolate tramite npm.
 
+I casi di `evals/` contengono **difetti e configurazioni volutamente insicuri**: non vanno installati, eseguiti né corretti. `evals/cases/node-supply-chain` usa solo nomi sintetici o riferimenti locali per i typosquat, così non dichiara pacchetti malevoli reali e non genera avvisi Dependabot; la CI legge questi file senza mai installarli.
+
 Per aggiungere un linguaggio: creare `shared/languages/<id>.md` con le stesse sezioni delle altre guide, aggiungerlo a `shared/languages/README.md` e alle tabelle `EXTENSIONS`/`COMMANDS` di `detect_stack.py`, poi sincronizzare.
 
 ### Typecheck Python
