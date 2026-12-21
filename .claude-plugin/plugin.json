@@ -1,6 +1,6 @@
 {
   "name": "code-analyzer",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "Language-agnostic skills for LLM agents: code analysis, root cause analysis, fix implementation, best-practices audits, code smell, architectural smell and security issue/hotspot validation, dependency and supply-chain checks, technical debt and refactoring plans, performance analysis with before/after measurements and verified report figures, test gap analysis, pull request review, secrets and configuration checks, and an Architectural Debt Index linked to the findings of the other skills, with guides for 13 languages plus a generic fallback.",
   "keywords": ["code-review", "static-analysis", "root-cause-analysis", "debugging", "best-practices", "security", "code-smells", "architecture", "security-hotspots", "performance", "profiling", "slow-queries", "benchmarking", "supply-chain", "technical-debt", "refactoring", "test-coverage", "pull-request", "secrets", "architectural-debt", "technical-debt-index"]
 }

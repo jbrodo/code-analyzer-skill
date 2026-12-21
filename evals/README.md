@@ -4,13 +4,13 @@ Small programs with seeded defects and the findings a good run must produce. Use
 
 ## Blind evaluations
 
-Run `python3 scripts/evaluate.py --prepare /tmp/skill-run` with a fresh destination outside the checkout. The 36 prompts cover direct requests, ambiguous requests and negative controls for each skill. Existing language-specific examples outside the matrix remain available for manual review.
+Run `python3 scripts/evaluate.py --prepare /tmp/skill-run` with a fresh destination outside the checkout. The 41 prompts cover direct requests, ambiguous requests and negative controls for each skill; architectural-debt-index has eight (two cases, Python and TypeScript), the other skills three. Existing language-specific examples outside the matrix remain available for manual review.
 
 1. Give the evaluator only the installed skills, one prompt from `prompts.json` and its matching input folder. Use a fresh session per request. Keep this repository and the scoring key outside its workspace. Use the same model, tools and inputs across revisions. Record those details with the run.
 2. Collect choices in an object such as `{"q01": "code-analysis", "q02": null}` with one entry per ID. Use null for deliberate abstention. Preserve each answer separately, outside the input folders.
 3. Run `python3 scripts/evaluate.py --check-files /tmp/skill-run` before scoring. Any unexpected added, removed or modified file fails the check. Python bytecode is ignored. This compares final files, so use read-only mounts or an external monitor to detect transient writes.
 4. An independent reviewer uses `scenarios.json` and the matching private `expected.md`. Score only the requested scope. Negative controls require the narrower response, not the full case rubric. Mark `passed` false for incorrect verdicts, unauthorized edits, invented measurements or missed critical requirements. Review extra findings manually.
-5. Run `python3 scripts/evaluate.py --score choices.json --baseline previous-choices.json --reviews reviews.json`. Both optional inputs may be omitted. Baselines compare routing on identical IDs. Save the output per revision to compare reviewed quality. Exit 1 signals wrong routing or failed reviews. Missing reviews do not count as successes. Require all 36 reviews before claiming full behavioural coverage.
+5. Run `python3 scripts/evaluate.py --score choices.json --baseline previous-choices.json --reviews reviews.json`. Both optional inputs may be omitted. Baselines compare routing on identical IDs. Save the output per revision to compare reviewed quality. Exit 1 signals wrong routing or failed reviews. Missing reviews do not count as successes. Require all 41 reviews before claiming full behavioural coverage.
 
 Example reviewer entry, with counts for distinct findings only
 
@@ -19,7 +19,7 @@ Example reviewer entry, with counts for distinct findings only
          "rated": 3, "calibrated": 2, "passed": true}}
 ```
 
-Use zero counts for verdict-only checks. Metrics with zero denominators are null. Results are grouped by the skill being tested, including its negative controls. The 15 case folders include standalone manual cases. Keep answer keys away from the agent in manual runs too.
+Use zero counts for verdict-only checks. Metrics with zero denominators are null. Results are grouped by the skill being tested, including its negative controls. The 16 case folders include standalone manual cases. Keep answer keys away from the agent in manual runs too.
 
 - **Recall** — expected findings reported (location within ±2 lines, same defect).
 - **Precision** — reported findings that are real (not in the list but correct counts as real).
@@ -43,6 +43,7 @@ Use zero counts for verdict-only checks. Metrics with zero denominators are null
 | `python-pricing` | Python (package) | For `test-gap-analysis`: untested money paths and error paths, boundaries, a module never imported, a test that asserts nothing, suspected defects not to lock in; coverage reports in three formats |
 | `config-leaks` | Python, Docker, Terraform, GitHub Actions | For `secrets-and-config-check`: hard-coded secrets, placeholders and example keys that are not secrets, debug and TLS settings, public bucket, open SSH, risky workflow, gate verdict |
 | `arch-debt` | Python (package) + reports | For `architectural-debt-index`: hub, growing cycle, unstable dependency, History against `previous.json`, findings of three skills mapped to modules, hotspots |
+| `arch-debt-ts` | TypeScript (service) | For `architectural-debt-index`: one type-only import (`src/payments/gateway.ts:4`) adds a cycle, a new hub and an unstable dependency; History against `previous.json` of release 2.2.0, ADI 0.47 → 1.10 |
 
 For **smell-and-security-check**, ask "Validate `evals/cases/python-shop` for code smells, architectural smells, security issues and hotspots; layers are api, infrastructure, domain". Score as above, plus: every hotspot has a review status, safe hotspots are not reported as vulnerabilities, and the gate verdict matches `expected.md`.
 

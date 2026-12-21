@@ -17,8 +17,8 @@ def catalog():
     rows = json.loads((EVALS / "scenarios.json").read_text())
     ids = {r["id"]: r for r in rows}
     pairs = Counter((r["group"], r["kind"]) for r in rows)
-    if len(ids) != len(rows) or pairs != Counter((s, k) for s in SKILLS for k in KINDS):
-        raise ValueError("need unique IDs and one scenario per skill and kind")
+    if len(ids) != len(rows) or set(pairs) != {(s, k) for s in SKILLS for k in KINDS}:
+        raise ValueError("need unique IDs and at least one scenario per skill and kind")
     for key, r in ids.items():
         case = EVALS / "cases" / r["case"]
         if not (case / "expected.md").is_file() or not r["prompt"] or not r["check"]:
