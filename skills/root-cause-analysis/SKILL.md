@@ -9,7 +9,7 @@ Go from a symptom to the **root cause** — the earliest point where a change wo
 
 The *trigger* (the input or event that exposed the bug), the *fault* (the defective code) and the *root cause* (why that defect exists and was not caught) are different things; the report names all three.
 
-For diagnosis alone, propose the fix and keep reproductions and instrumentation in a disposable copy. Use an isolated worktree for bisect, reset the bisect session on exit and remove only the clean worktree you created. If evidence is insufficient, report the remaining hypotheses and the next discriminating check.
+When the user requests diagnosis or tracing only, stop after the evidence and causal chain. Omit fixes, patches and prevention even if the template includes them. Keep reproductions and instrumentation in a disposable copy. Use an isolated worktree for bisect, reset the bisect session on exit and remove only the clean worktree you created. If evidence is insufficient, report the remaining hypotheses and the next discriminating check.
 
 Related skills: **fix-implementation** to apply the fix, **code-analysis** to look for siblings of the bug elsewhere.
 
@@ -43,7 +43,7 @@ Ask "why" until you reach something actionable (typically 3–5 levels): why did
 ### 6. Check for siblings
 Search the codebase for the same pattern (`grep`/`rg` for the API, idiom or copy-pasted block). Report other locations with the same defect.
 
-### 7. Propose fix and prevention
+### 7. Propose fix and prevention (skip for diagnosis only)
 - **Fix**: the minimal change at the fault (diff), plus the regression test from step 2. Mention alternatives if the right layer for the fix is debatable (e.g. fix the caller vs harden the callee).
 - **Prevention**: one or two durable measures for the root cause — a lint rule, a type, a validation at the boundary, an assertion, a test category, monitoring/alerting, a runbook entry.
 

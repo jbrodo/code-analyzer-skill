@@ -111,6 +111,25 @@ class AdiTests(unittest.TestCase):
         after = sorted(p.relative_to(repo) for p in repo.rglob("*") if ".git" not in p.parts)
         self.assertEqual(before, after)
 
+    def test_gate_requires_a_valid_baseline(self):
+        for args in [("--fail-on-increase",), ("--fail-above", "nan"),
+                     ("--min-confidence", "inf"), ("--ud-ratio", "-1")]:
+            self.assertEqual(self.run_adi(CASE, *args).returncode, 2)
+        report = self.tmp / "invalid.json"
+        for value in (None, True, -1, float("nan"), "1"):
+            report.write_text(json.dumps({"smells": [], "index": {"adi": value}}))
+            p = self.run_adi(CASE, "--previous", report, "--fail-on-increase")
+            self.assertEqual(p.returncode, 2, p.stderr)
+
+    def test_invalid_reference_cannot_generate_a_score(self):
+        ref = self.tmp / "ref.json"
+        for value in ({}, {"projects": 4, "adi": [1] * 5}, {"pagerank": [True]},
+                      {"severity": {"HL": [-1]}}, {"adi": [float("inf")]}):
+            ref.write_text(json.dumps(value))
+            p = self.run_adi(CASE, "--reference", ref)
+            self.assertEqual(p.returncode, 2, p.stderr)
+            self.assertNotIn("Traceback", p.stderr)
+
     def test_reference_gives_score(self):
         runs = []
         for i, case in enumerate(["arch-debt", "python-shop", "arch-debt", "python-shop", "arch-debt"]):

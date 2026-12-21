@@ -1,0 +1,22 @@
+Mon Dec 21 15:01:01 2026    /tmp/v2full/q08/whole.prof
+
+         27573 function calls (27126 primitive calls) in 0.101 seconds
+
+   Ordered by: cumulative time
+   List reduced from 524 to 12 due to restriction <12>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+     26/1    0.002    0.000    0.101    0.101 {built-in method builtins.exec}
+        1    0.000    0.000    0.101    0.101 /tmp/v2full/q08/work/report.py:1(<module>)
+        1    0.000    0.000    0.096    0.096 /tmp/v2full/q08/work/report.py:49(main)
+     7203    0.080    0.000    0.080    0.000 {method 'execute' of 'sqlite3.Connection' objects}
+        1    0.001    0.001    0.076    0.076 /tmp/v2full/q08/work/report.py:31(build_report)
+     28/5    0.000    0.000    0.013    0.003 <frozen importlib._bootstrap>:1360(_find_and_load)
+     28/5    0.000    0.000    0.013    0.003 <frozen importlib._bootstrap>:1308(_find_and_load_unlocked)
+     28/5    0.000    0.000    0.013    0.003 <frozen importlib._bootstrap>:914(_load_unlocked)
+     20/5    0.000    0.000    0.013    0.003 <frozen importlib._bootstrap_external>:753(exec_module)
+    69/10    0.000    0.000    0.012    0.001 <frozen importlib._bootstrap>:483(_call_with_frames_removed)
+        1    0.003    0.003    0.010    0.010 /tmp/v2full/q08/work/report.py:10(seed)
+        1    0.000    0.000    0.009    0.009 /usr/lib/python3.14/argparse.py:1877(__init__)
+
+

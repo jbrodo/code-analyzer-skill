@@ -1,0 +1,68 @@
+         7852 function calls (7842 primitive calls) in 0.076 seconds
+
+   Ordered by: cumulative time
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.001    0.001    0.076    0.076 /tmp/v2full/q08/work/report.py:31(build_report)
+     1001    0.072    0.000    0.072    0.000 {method 'execute' of 'sqlite3.Connection' objects}
+      500    0.000    0.000    0.003    0.000 /tmp/v2full/q08/work/report.py:27(customer_name)
+     1000    0.001    0.000    0.001    0.000 {method 'fetchone' of 'sqlite3.Cursor' objects}
+     1001    0.001    0.000    0.001    0.000 /tmp/v2full/q08/work/profile_run.py:6(trace)
+      500    0.000    0.000    0.001    0.000 /usr/lib/python3.14/re/__init__.py:287(compile)
+        1    0.000    0.000    0.001    0.001 /tmp/v2full/q08/work/report.py:23(orders_in_month)
+        1    0.001    0.001    0.001    0.001 {method 'fetchall' of 'sqlite3.Cursor' objects}
+      500    0.000    0.000    0.001    0.000 /usr/lib/python3.14/re/__init__.py:330(_compile)
+     1502    0.000    0.000    0.000    0.000 {method 'startswith' of 'str' objects}
+      500    0.000    0.000    0.000    0.000 {method 'search' of 're.Pattern' objects}
+        1    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_compiler.py:757(compile)
+      525    0.000    0.000    0.000    0.000 {built-in method builtins.isinstance}
+      594    0.000    0.000    0.000    0.000 {method 'append' of 'list' objects}
+        1    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_parser.py:963(parse)
+      2/1    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_parser.py:452(_parse_sub)
+        1    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_compiler.py:590(_code)
+      2/1    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_parser.py:512(_parse)
+      3/1    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_compiler.py:39(_compile)
+        1    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_compiler.py:525(_compile_info)
+       72    0.000    0.000    0.000    0.000 {method 'group' of 're.Match' objects}
+        1    0.000    0.000    0.000    0.000 {method 'disable' of '_lsprof.Profiler' objects}
+        1    0.000    0.000    0.000    0.000 /usr/lib/python3.14/enum.py:1594(__and__)
+      2/1    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_compiler.py:450(_get_literal_prefix)
+        1    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_parser.py:98(closegroup)
+      4/2    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_parser.py:178(getwidth)
+       15    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_parser.py:168(__getitem__)
+    33/30    0.000    0.000    0.000    0.000 {built-in method builtins.len}
+        1    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_compiler.py:248(_optimize_charset)
+        7    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_parser.py:261(get)
+        1    0.000    0.000    0.000    0.000 /usr/lib/python3.14/enum.py:677(__call__)
+        9    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_parser.py:240(__next)
+        1    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_compiler.py:421(_generate_overlap_table)
+        4    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_parser.py:293(tell)
+        6    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_parser.py:176(append)
+        1    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_parser.py:86(opengroup)
+        3    0.000    0.000    0.000    0.000 /usr/lib/python3.14/enum.py:1576(_get_value)
+        6    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_parser.py:256(match)
+        1    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_parser.py:231(__init__)
+        1    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_parser.py:372(_escape)
+        1    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_compiler.py:221(_compile_charset)
+        1    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_compiler.py:412(_simple)
+        5    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_parser.py:164(__len__)
+        4    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_parser.py:83(groups)
+        1    0.000    0.000    0.000    0.000 {built-in method _sre.compile}
+        2    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_compiler.py:587(isstring)
+        6    0.000    0.000    0.000    0.000 {built-in method builtins.min}
+        3    0.000    0.000    0.000    0.000 {method 'extend' of 'list' objects}
+        2    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_compiler.py:33(_combine_flags)
+        3    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_parser.py:113(__init__)
+        4    0.000    0.000    0.000    0.000 {built-in method builtins.ord}
+        1    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_parser.py:947(fix_flags)
+        3    0.000    0.000    0.000    0.000 /usr/lib/python3.14/collections/__init__.py:616(__missing__)
+        1    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_parser.py:77(__init__)
+        1    0.000    0.000    0.000    0.000 /usr/lib/python3.14/enum.py:1146(__new__)
+        1    0.000    0.000    0.000    0.000 {method 'find' of 'bytearray' objects}
+        1    0.000    0.000    0.000    0.000 {method 'get' of 'dict' objects}
+        1    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_parser.py:172(__setitem__)
+        1    0.000    0.000    0.000    0.000 {method 'pop' of 'dict' objects}
+        1    0.000    0.000    0.000    0.000 {method 'items' of 'dict' objects}
+        2    0.000    0.000    0.000    0.000 /usr/lib/python3.14/re/_compiler.py:442(_get_iscased)
+
+
