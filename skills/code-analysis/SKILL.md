@@ -43,6 +43,8 @@ For each candidate:
 - When cheap and safe, confirm by running: a one-off test, a REPL snippet, the failing tool. Confirmed findings are marked `confirmed`.
 - Assign severity and confidence with `references/severity-rubric.md`.
 
+For monetary calculations, distinguish the observed arithmetic from the business rounding policy. Reproduce a boundary amount when possible. If the policy is unavailable, report the evidenced risk with its file and line, a conditional impact, and the policy needed to resolve it. Do not lose a concrete precision or rounding risk in unlocated general limitations.
+
 ### 6. Report
 Use `references/report-format.md`. Order findings by severity, then confidence. Each finding has location with line number, impact, evidence, a fix (minimal diff when possible) and how to verify it. End with "Not checked / limits" and at most 5 next steps.
 

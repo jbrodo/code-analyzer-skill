@@ -1,0 +1,9 @@
+
+ RUN  v4.1.12 /tmp/v2-vitest-check
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  15:39:32
+   Duration  120ms (transform 20ms, setup 0ms, import 29ms, tests 2ms, environment 0ms)
+

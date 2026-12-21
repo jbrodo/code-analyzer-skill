@@ -1,0 +1,330 @@
+{
+  "root": "/home/riccardo/Documents/ChatGPT/code-analyzer-skill/evals/cases/arch-debt-ts",
+  "files": 10,
+  "modules": 8,
+  "counts": {
+    "HL": 2,
+    "CD": 1,
+    "UD": 1
+  },
+  "index": {
+    "adi": 1.1005,
+    "W": 7,
+    "smells_in_index": 4,
+    "quantile_reference": "this project",
+    "adi_quantile": null,
+    "score": null,
+    "score_note": "no reference ADI distribution (>= 5 projects): pass --reference to get the 1-5 score",
+    "by_module": {
+      "src/orders": 0.2321,
+      "src/payments": 0.2321,
+      "src/db": 0.1339,
+      "src/http": 0.1339,
+      "src/reports": 0.1339,
+      "src/shared": 0.1339,
+      "src/inventory": 0.1004
+    }
+  },
+  "previous_adi": 0.4688,
+  "history_source": "compared with /home/riccardo/Documents/ChatGPT/code-analyzer-skill/evals/cases/arch-debt-ts/previous.json",
+  "smells": [
+    {
+      "type": "HL",
+      "subject": "src/orders",
+      "vertices": [
+        "src/db",
+        "src/http",
+        "src/inventory",
+        "src/orders",
+        "src/payments",
+        "src/reports",
+        "src/shared"
+      ],
+      "core": [
+        "src/orders"
+      ],
+      "raw_severity": 7,
+      "severity_basis": "fan-in 3 + fan-out 4 (medians 2 / 2)",
+      "evidence": [
+        {
+          "from": "src/http",
+          "to": "src/orders",
+          "where": "src/http/routes.ts:1",
+          "count": 1
+        },
+        {
+          "from": "src/orders",
+          "to": "src/db",
+          "where": "src/orders/service.ts:4",
+          "count": 1
+        },
+        {
+          "from": "src/orders",
+          "to": "src/inventory",
+          "where": "src/orders/service.ts:3",
+          "count": 1
+        },
+        {
+          "from": "src/orders",
+          "to": "src/payments",
+          "where": "src/orders/service.ts:2",
+          "count": 1
+        },
+        {
+          "from": "src/orders",
+          "to": "src/shared",
+          "where": "src/orders/service.ts:5",
+          "count": 2
+        },
+        {
+          "from": "src/payments",
+          "to": "src/orders",
+          "where": "src/payments/gateway.ts:4",
+          "count": 1
+        },
+        {
+          "from": "src/reports",
+          "to": "src/orders",
+          "where": "src/reports/sales.ts:1",
+          "count": 1
+        }
+      ],
+      "trend": "new",
+      "pagerank": 2.50211,
+      "severity_q": 0.75,
+      "pagerank_q": 0.9375,
+      "asis": 0.7031,
+      "w": 7,
+      "history": 1.0,
+      "in_index": true,
+      "contribution": 0.7031,
+      "id": "AD1"
+    },
+    {
+      "type": "HL",
+      "subject": "src/payments",
+      "vertices": [
+        "src/db",
+        "src/http",
+        "src/orders",
+        "src/payments",
+        "src/reports",
+        "src/shared"
+      ],
+      "core": [
+        "src/payments"
+      ],
+      "raw_severity": 6,
+      "severity_basis": "fan-in 3 + fan-out 3 (medians 2 / 2)",
+      "evidence": [
+        {
+          "from": "src/http",
+          "to": "src/payments",
+          "where": "src/http/routes.ts:2",
+          "count": 1
+        },
+        {
+          "from": "src/orders",
+          "to": "src/payments",
+          "where": "src/orders/service.ts:2",
+          "count": 1
+        },
+        {
+          "from": "src/payments",
+          "to": "src/db",
+          "where": "src/payments/gateway.ts:2",
+          "count": 1
+        },
+        {
+          "from": "src/payments",
+          "to": "src/orders",
+          "where": "src/payments/gateway.ts:4",
+          "count": 1
+        },
+        {
+          "from": "src/payments",
+          "to": "src/shared",
+          "where": "src/payments/gateway.ts:1",
+          "count": 2
+        },
+        {
+          "from": "src/reports",
+          "to": "src/payments",
+          "where": "src/reports/sales.ts:2",
+          "count": 1
+        }
+      ],
+      "previous_size": 6,
+      "trend": "stable",
+      "pagerank": 2.50211,
+      "severity_q": 0.25,
+      "pagerank_q": 0.9375,
+      "asis": 0.2344,
+      "w": 6,
+      "history": 1.0,
+      "in_index": true,
+      "contribution": 0.2009,
+      "id": "AD2"
+    },
+    {
+      "type": "CD",
+      "subject": "src/orders",
+      "vertices": [
+        "src/orders",
+        "src/payments"
+      ],
+      "core": [
+        "src/orders",
+        "src/payments"
+      ],
+      "raw_severity": 2,
+      "severity_basis": "2 modules x min edge occurrences 1",
+      "evidence": [
+        {
+          "from": "src/orders",
+          "to": "src/payments",
+          "where": "src/orders/service.ts:2",
+          "count": 1
+        },
+        {
+          "from": "src/payments",
+          "to": "src/orders",
+          "where": "src/payments/gateway.ts:4",
+          "count": 1
+        }
+      ],
+      "cycle": [
+        "src/orders",
+        "src/payments",
+        "src/orders"
+      ],
+      "trend": "new",
+      "pagerank": 0.834848,
+      "severity_q": 0.5,
+      "pagerank_q": 0.6875,
+      "asis": 0.3438,
+      "w": 2,
+      "history": 1.0,
+      "in_index": true,
+      "contribution": 0.0982,
+      "id": "AD3"
+    },
+    {
+      "type": "UD",
+      "subject": "src/payments",
+      "vertices": [
+        "src/orders",
+        "src/payments"
+      ],
+      "core": [
+        "src/payments"
+      ],
+      "raw_severity": 1,
+      "severity_basis": "1 of 3 dependencies less stable than I=0.50",
+      "evidence": [
+        {
+          "from": "src/payments",
+          "to": "src/orders",
+          "where": "src/payments/gateway.ts:4",
+          "count": 1,
+          "I_to": 0.57
+        }
+      ],
+      "trend": "new",
+      "pagerank": 0.834848,
+      "severity_q": 0.5,
+      "pagerank_q": 0.6875,
+      "asis": 0.3438,
+      "w": 2,
+      "history": 1.0,
+      "in_index": true,
+      "contribution": 0.0982,
+      "id": "AD4"
+    }
+  ],
+  "resolved": [],
+  "findings": [],
+  "findings_summary": {
+    "total": 0,
+    "unmatched": []
+  },
+  "module_table": [],
+  "notes": [
+    "quantiles computed within this project: the ADI ranks smells inside the project but is not comparable across projects without --reference",
+    "ICPD (co-change without imports) not checked: add --icpd in a git checkout"
+  ],
+  "raw": {
+    "smells": [
+      {
+        "type": "HL",
+        "subject": "src/orders",
+        "vertices": [
+          "src/db",
+          "src/http",
+          "src/inventory",
+          "src/orders",
+          "src/payments",
+          "src/reports",
+          "src/shared"
+        ],
+        "raw_severity": 7,
+        "trend": "new"
+      },
+      {
+        "type": "HL",
+        "subject": "src/payments",
+        "vertices": [
+          "src/db",
+          "src/http",
+          "src/orders",
+          "src/payments",
+          "src/reports",
+          "src/shared"
+        ],
+        "raw_severity": 6,
+        "trend": "stable"
+      },
+      {
+        "type": "CD",
+        "subject": "src/orders",
+        "vertices": [
+          "src/orders",
+          "src/payments"
+        ],
+        "raw_severity": 2,
+        "trend": "new"
+      },
+      {
+        "type": "UD",
+        "subject": "src/payments",
+        "vertices": [
+          "src/orders",
+          "src/payments"
+        ],
+        "raw_severity": 1,
+        "trend": "new"
+      }
+    ],
+    "pagerank_modules": [
+      "src/auth",
+      "src/db",
+      "src/http",
+      "src/inventory",
+      "src/orders",
+      "src/payments",
+      "src/reports",
+      "src/shared"
+    ],
+    "pagerank": [
+      0.504217,
+      1.856736,
+      0.415849,
+      0.593254,
+      0.834848,
+      0.788768,
+      0.504217,
+      2.50211
+    ],
+    "icpd_in_index": false
+  }
+}
