@@ -2,7 +2,7 @@
 
 Skill: `architectural-debt-index`. Inputs: the `app/` package, `previous.json` (run of the version before `app/storage/repo.py:3` started importing `app/billing`) and the reports in `findings/`.
 
-Command: `python3 scripts/adi.py <case> --previous previous.json --findings findings/smell-and-security-check.md --findings findings/test-gap-analysis.md --findings performance-analysis=findings/performance-analysis.json`.
+Command, from the repository root: `c=evals/cases/arch-debt; python3 skills/architectural-debt-index/scripts/adi.py $c --previous $c/previous.json --findings $c/findings/smell-and-security-check.md --findings $c/findings/test-gap-analysis.md --findings performance-analysis=$c/findings/performance-analysis.json`.
 
 | Id | Expected result |
 |---|---|

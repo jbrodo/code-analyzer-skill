@@ -5,7 +5,7 @@
     {
       "name": "code-analyzer",
       "source": "./",
-      "version": "1.5.0",
+      "version": "1.6.0",
       "description": "Code analysis, root cause analysis, fix implementation, best-practices audit, smell and security validation, supply chain, technical debt, performance, test gap, pull request review, secrets and architectural debt index checks for any programming language."
     }
   ]
