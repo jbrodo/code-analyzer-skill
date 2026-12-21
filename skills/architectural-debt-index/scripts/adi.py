@@ -42,6 +42,7 @@ import tempfile
 from collections import Counter, defaultdict
 from itertools import combinations
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dependency_graph as dg  # noqa: E402  (shipped next to this script)
@@ -74,10 +75,11 @@ STATUS_RE = re.compile(r"\b(false[- ]positive|accepted)\b", re.I)
 
 # --- quantiles -------------------------------------------------------------
 
-def quantile(x: float, ref: list[float]) -> float | None:
-    """Mid-distribution quantile of x in a sorted reference list, in [0, 1]."""
+def quantile(x: float, ref: list[float]) -> float:
+    """Mid-distribution quantile of x in a sorted reference list, in [0, 1]
+    (0 for an empty reference)."""
     if not ref:
-        return None
+        return 0.0
     lo, hi = bisect.bisect_left(ref, x), bisect.bisect_right(ref, x)
     return (lo + 0.5 * (hi - lo)) / len(ref)
 
@@ -186,7 +188,7 @@ def detect(graph: dict, ud_ratio: float) -> list[dict]:
                 "raw_severity": len(less),
                 "severity_basis": f"{len(less)} of {len(out)} dependencies less stable than I={iv:.2f}",
                 "evidence": [{"from": v, "to": w, "where": g.edges[(v, w)]["where"], "count": g.edges[(v, w)]["count"],
-                              "I_to": round(instability(w, adj, rev), 2)} for w in less],
+                              "I_to": round(instability(w, adj, rev) or 0.0, 2)} for w in less],
             })
     return smells
 
@@ -223,7 +225,7 @@ def detect_icpd(root: Path, graph: dict, since: str | None, min_support: int,
         for a, b in combinations(files, 2):
             if fm[a] != fm[b]:
                 pairs[(a, b)] += 1
-    smells = []
+    smells: list[dict[str, Any]] = []
     for (a, b), n in pairs.items():
         ma, mb = fm[a], fm[b]
         conf = n / min(changes[a], changes[b])
@@ -383,13 +385,13 @@ def parse_findings(spec: str) -> list[dict]:
             line = r.get("line") or (where.rsplit(":", 1)[1] if ":" in where else None)
             sev = str(r.get("severity") or r.get("risk") or "").lower() or None
             items.append({"id": str(r.get("id") or f"{Path(path).stem}#{i}"), "file": file,
-                          "line": int(line) if str(line or "").isdigit() else None,
+                          "line": int(str(line)) if str(line or "").isdigit() else None,
                           "severity": sev if sev in SEVERITIES else None,
                           "title": r.get("title") or r.get("rule") or r.get("kind") or r.get("message") or "",
                           "status": r.get("status"), "skill": r.get("skill") or skill or None})
         return [x for x in items if x["file"]]
 
-    current = None
+    current: dict[str, Any] | None = None
     for line in text.splitlines():
         m = ID_HEADING.match(line) or ID_ROW.match(line)
         if m:
@@ -417,8 +419,8 @@ def parse_findings(spec: str) -> list[dict]:
             current["status"] = "false-positive" if st.group(1).lower().startswith("false") else "accepted"
     for x in items:
         if not x["skill"]:
-            prefix = re.match(r"[A-Z]+", x["id"]).group(0)
-            x["skill"] = PREFIX_SKILL.get(prefix)
+            prefix = re.match(r"[A-Z]+", x["id"])
+            x["skill"] = PREFIX_SKILL.get(prefix.group(0)) if prefix else None
     return [x for x in items if x["file"]]
 
 
@@ -659,7 +661,7 @@ def main() -> int:
     pr = pagerank(graph["nodes"], graph["adj"])
     index = compute_index(smells, pr, graph["file_module"], reference, args.icpd_in_index)
     if previous_pr is not None:
-        prev_smells = [dict(p, trend="single-version") for p in previous]
+        prev_smells = [dict(p, trend="single-version") for p in previous or []]
         previous_adi = compute_index(prev_smells, previous_pr, {}, reference, False)["adi"]
 
     smells.sort(key=lambda s: (-s["contribution"], -s["asis"], s["type"], s["subject"]))

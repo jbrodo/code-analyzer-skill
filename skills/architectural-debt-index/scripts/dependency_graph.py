@@ -36,6 +36,7 @@ import re
 import sys
 from collections import defaultdict
 from pathlib import Path
+from typing import Literal, TypedDict
 
 SKIP_DIRS = {
     ".git", ".hg", ".svn", "node_modules", "vendor", "dist", "build", "out",
@@ -444,8 +445,8 @@ def shortest_cycle(comp: list[str], adj: dict[str, set[str]]) -> list[str]:
             queue = nxt
         if found:
             path = [found]
-            while prev[path[-1]] is not None:
-                path.append(prev[path[-1]])
+            while (parent := prev[path[-1]]) is not None:
+                path.append(parent)
             path.reverse()
             if not best or len(path) < len(best):
                 best = path
@@ -473,6 +474,14 @@ def layer_of(module: str, layers: list[tuple[str, list[str] | None]]) -> int | N
     return None
 
 
+class ModuleMetrics(TypedDict):
+    files: int
+    lines: int
+    fan_in: int
+    fan_out: int
+    instability: float | None
+
+
 def analyse(g: Graph, layers_spec: str | None) -> dict:
     nodes = sorted(set(g.module_files) | {a for a, _ in g.edges} | {b for _, b in g.edges})
     adj: dict[str, set[str]] = defaultdict(set)
@@ -480,7 +489,7 @@ def analyse(g: Graph, layers_spec: str | None) -> dict:
     for a, b in g.edges:
         adj[a].add(b)
         rev[b].add(a)
-    metrics = {}
+    metrics: dict[str, ModuleMetrics] = {}
     for n in nodes:
         ca, ce = len(rev[n]), len(adj[n])
         metrics[n] = {
@@ -498,7 +507,7 @@ def analyse(g: Graph, layers_spec: str | None) -> dict:
         })
 
     connected = [m for m in metrics.values() if m["fan_in"] + m["fan_out"]]
-    def pct(key: str) -> float:
+    def pct(key: Literal["fan_in", "fan_out"]) -> float:
         vals = sorted(m[key] for m in connected) or [0]
         return vals[int(0.9 * (len(vals) - 1))]
     hub_in, hub_out = max(5, pct("fan_in")), max(5, pct("fan_out"))

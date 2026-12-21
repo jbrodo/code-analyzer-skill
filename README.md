@@ -225,7 +225,7 @@ python3 scripts/sync_shared.py        # dopo ogni modifica in shared/
 python3 scripts/validate_skills.py    # controlli che girano anche in CI
 ```
 
-Per preparare i 36 scenari senza esporre le risposte attese, usare `python3 scripts/evaluate.py --prepare /tmp/skill-run` con una cartella nuova. La [guida alle valutazioni](evals/README.md) spiega come misurare selezione, precisione, richiamo e calibrazione e confrontare due versioni.
+Per preparare i 33 scenari senza esporre le risposte attese, usare `python3 scripts/evaluate.py --prepare /tmp/skill-run` con una cartella nuova. La [guida alle valutazioni](evals/README.md) spiega come misurare selezione, precisione, richiamo e calibrazione e confrontare due versioni.
 
 Dopo il packaging, `python3 scripts/check_distribution.py` verifica gli ZIP estratti. Con `--cli 1.9.0` verifica invece la scoperta e le installazioni isolate tramite npm.
 
