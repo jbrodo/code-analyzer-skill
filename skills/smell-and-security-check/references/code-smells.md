@@ -1,6 +1,6 @@
 # Code smells catalog
 
-A code smell is a structure that makes code hard to understand, change or test, and that tends to breed bugs. It is not a defect by itself. Report one only when it crosses the threshold **and** you can name its cost (already diverged, caused a bug, sits in a frequently changed file, blocks a test).
+A code smell is a structure that makes code hard to understand, change or test, and that tends to breed bugs. It is not a defect by itself. Report one only when it crosses the threshold **and** you can name its cost (already diverged, caused a bug, sits in a frequently changed file, blocks a test, handles money, security or personal data, or crosses two or more thresholds at once). A measured metric over its threshold that you do not report goes under *Measured, not reported* with the reason.
 
 Default thresholds are starting points; project linter settings override them. Severity follows `severity-rubric.md`: most smells are `low`/`medium`; a smell is `high` only when it already hides a defect or sits on security-, money- or data-critical code.
 

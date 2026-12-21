@@ -46,14 +46,23 @@ Save, in the report or a file next to it:
 - For throughput use `--higher-is-better`. For a CI guard use `--fail-on-regression` (exit code 1).
 - Numbers from other tools can be compared by writing one sample per line in a text file per side.
 
-## 5. Interpret honestly
+- `run` hashes the standard output of every run. `compare --require-same-output` exits 1 when before and after printed different output, or when the output varied between runs (then compare a normalised output by hand). Use `--save-output` to keep the last output for a `diff`.
+
+## 5. Verify every figure before reporting
+Numbers go wrong between the terminal and the report: retyped digits, a speedup computed from the wrong pair, a percentage of the wrong total, an after number in a report that never measured after.
+- `python3 scripts/bench_compare.py table before.json after.json` prints the before/after rows ready to paste.
+- `python3 scripts/bench_compare.py verify report.md before.json after.json --evidence profile.txt --evidence plan.txt` extracts every timing (ns to min), ratio (`×`, `x`), percentage and memory figure and checks it against the samples and summaries of each measurement, the comparison of consecutive pairs, and any number in the evidence files. A figure matches when it equals a value rounded to the decimals shown or to three significant digits. Sections and lines that say *estimate* or use `~` are skipped. Exit 1 lists the untraced figures with their line.
+- Keep evidence files to the raw output you quote: every number in them counts as traced.
+- Then check by hand what the script cannot: counts (queries, calls, rows) match the saved output; shares of the same total add up to at most 100%; one figure has one value in the whole report; each number states its input size and sample count.
+
+## 6. Interpret honestly
 - A gain smaller than the noise is not a gain. Revert it or measure better.
 - Check the tail as well as the median: caching can improve the median and worsen p99 (misses, stampedes).
 - Check the other resources: memory, CPU, I/O, database load, lock waits. A faster endpoint that doubles database CPU may be a loss for the system.
 - Say how the gain scales: measured at N rows, expected at 10N. Algorithmic fixes grow with N; constant-factor fixes do not.
 - Micro-benchmark gains do not always translate into end-to-end gains: confirm on the real workload when the function is a part of it.
 
-## 6. Estimating before you can measure
+## 7. Estimating before you can measure
 When a measurement is not possible (no data, no environment), estimate from first principles and say it is an estimate:
 - latency numbers of reference: main memory access ~100 ns, SSD random read ~100 µs, same-datacenter round trip ~0.5 ms, cross-region round trip 50–150 ms;
 - N+1: queries per request × round-trip time is a lower bound on the time spent;

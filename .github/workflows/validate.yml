@@ -35,6 +35,8 @@ jobs:
           python3 skills/architectural-debt-index/scripts/adi.py $c --previous $c/previous.json --findings $c/findings/smell-and-security-check.md --findings $c/findings/test-gap-analysis.md --findings performance-analysis=$c/findings/performance-analysis.json --json > adi.json
           python3 -c "import json; d = json.load(open('adi.json')); i = d['index']; t = [(s['type'], s['trend']) for s in d['smells']]; h = [m['module'] for m in d['module_table'] if m['hotspot']]; assert (i['adi'], i['W'], d['previous_adi']) == (1.4756, 8, 0.9444) and t == [('HL', 'stable'), ('CD', 'increasing'), ('HL', 'increasing'), ('UD', 'new')] and h == ['app/billing', 'app/storage'], (i, t, h)"
           python3 skills/architectural-debt-index/scripts/adi.py . --icpd > /dev/null
+      # evals/cases/node-supply-chain is intentionally unsafe: it is only read by the
+      # scanner, never installed or built.
       - name: Supply-chain scan finds the seeded risks
         run: |
           python3 skills/dependency-and-supply-chain-check/scripts/supply_chain_scan.py evals/cases/node-supply-chain --json > supply.json
@@ -44,7 +46,9 @@ jobs:
         run: |
           s=skills/performance-analysis/scripts/bench_compare.py
           python3 $s run --name before --runs 5 --warmup 1 --out before.json -- python3 -c "pass"
-          python3 $s compare before.json before.json
+          python3 $s compare before.json before.json --require-same-output
+          python3 $s table before.json before.json > table.md
+          python3 $s verify table.md before.json before.json
       - name: Regression tests including benchmark exit codes
         run: python3 -m unittest discover -s tests -v
       - name: Coverage gaps reads every report of the eval case alike
