@@ -4,7 +4,7 @@
 | Purpose | Tools (prefer what the project configures) |
 |---|---|
 | Lint + format | `ruff check .`, `ruff format --check .` (replaces flake8/isort/black in most projects), `pylint` for deeper design checks |
-| Types | `mypy --strict` on typed packages, `pyright` |
+| Types | `ty check` (or `uv run ty check` in a uv project). Honor `ty.toml` or `[tool.ty]` in `pyproject.toml` |
 | Tests | `pytest -q`, `pytest --lf` for last failures, `coverage run -m pytest && coverage report` |
 | Security | `bandit -r src -q`, `pip-audit`, `semgrep --config p/python` |
 | Debugging | `python -X dev`, `python -W error`, `faulthandler`, `pdb`/`breakpoint()`, `tracemalloc` |

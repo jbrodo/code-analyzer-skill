@@ -1,0 +1,6 @@
+[environment]
+python-version = "3.12"
+
+[src]
+# The evaluation inputs intentionally contain broken code.
+include = ["scripts", "shared/scripts", "skills", "tests"]

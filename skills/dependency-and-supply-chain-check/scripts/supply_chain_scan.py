@@ -58,7 +58,7 @@ POPULAR = {
         graphql apollo-server prisma sequelize typeorm knex""",
     "PyPI": """requests urllib3 numpy pandas scipy matplotlib django flask fastapi
         sqlalchemy pydantic boto boto3 botocore pyyaml setuptools wheel pip six certifi idna
-        charset-normalizer cryptography pyjwt jinja2 click pytest tox black ruff mypy
+        charset-normalizer cryptography pyjwt jinja2 click pytest tox black ruff ty mypy
         pillow scikit-learn tensorflow torch keras opencv-python beautifulsoup4 lxml
         selenium celery redis psycopg2 psycopg2-binary pymongo httpx aiohttp uvicorn
         gunicorn python-dateutil pytz tqdm rich typer paramiko colorama attr attrs

@@ -38,7 +38,7 @@ Checkov, tfsec / `trivy config`, KICS (IaC); kube-linter, kubescape, Polaris (Ku
 | Setting | CWE | Insecure when | Secure value | Default severity |
 |---|---|---|---|---|
 | Secret in `ENV`, `ARG` or `COPY`ed file (`.env`, keys) | 798, 538 | Always: layers keep it | Build secrets (`RUN --mount=type=secret`), runtime injection, `.dockerignore` | critical |
-| Runs as root (no `USER`), `privileged: true`, extra capabilities, `docker.sock` mounted | 250, 269 | Production or shared hosts | Non-root `USER`, drop capabilities, no socket mount | high (socket, privileged: critical) |
+| Runs as root (explicit or inherited, check runtime overrides), `privileged: true`, extra capabilities, `docker.sock` mounted | 250, 269 | Production or shared hosts | Non-root `USER`, drop capabilities, no socket mount | high (socket, privileged: critical) |
 | Unpinned base image (`:latest`) or `curl … \| sh` during build | 494, 1357 | Release images | Pin by digest; verify downloads | medium |
 | Ports bound to `0.0.0.0` for internal services (DB, Redis, admin) in compose used beyond a laptop | 668 | Hosts on shared networks | Bind to `127.0.0.1` or an internal network | medium |
 | No `.dockerignore`, so `.git`, `.env`, keys enter the build context | 538 | Images pushed to a registry | `.dockerignore` that excludes them | high if secrets are present |

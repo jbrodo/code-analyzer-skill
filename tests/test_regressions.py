@@ -76,6 +76,54 @@ class RegressionTests(unittest.TestCase):
                 self.assertTrue(p.stderr)
                 self.assertEqual(json.loads(p.stdout)["history_status"], "incomplete")
 
+    def test_python_type_checker(self):
+        (self.root / "example.py").touch()
+        for filename, config, detected in [
+            ("ty.toml", "", True), ("pyproject.toml", "[tool.ty.rules]", True),
+            ("pyproject.toml", "[tool.typo]", False),
+        ]:
+            with self.subTest(config=config):
+                path = self.root / filename
+                path.write_text(config)
+                p = self.command(sys.executable, ROOT / "shared/scripts/detect_stack.py", ".", "--json")
+                self.assertEqual(p.returncode, 0, p.stderr)
+                data = json.loads(p.stdout)
+                self.assertEqual("ty" in data["configured_tools"], detected)
+                self.assertEqual(data["suggested_commands"]["python"]["types"], ["ty check"])
+                path.unlink()
+
+    def test_docker_final_stage(self):
+        docker = self.root / "Dockerfile"
+        for final, rule in [
+            ("", "docker-user-inherited"), ("user 0:0", "docker-user-root"),
+            ("USER app\nUSER root", "docker-user-root"), ("USER root\nUSER 1001", None),
+        ]:
+            with self.subTest(final=final):
+                docker.write_text("FROM build AS builder\nUSER app\nFROM runtime\n" + final)
+                p = self.cli("scan_secrets", ".", "--json")
+                self.assertEqual(p.returncode, 0, p.stderr)
+                rules = [item["rule"] for item in json.loads(p.stdout)["findings"]]
+                self.assertEqual(rules, [rule] if rule else [])
+                p = self.cli("scan_secrets", ".", "--json", "--no-config")
+                self.assertEqual(json.loads(p.stdout)["findings"], [])
+
+    def test_multiline_fallback_never_printed(self):
+        import secrets
+        value = secrets.token_hex(14)
+        settings = self.root / "settings.py"
+        settings.write_text('url = getenv(\n    "DATABASE_URL", "postgres://user:' + value + '@localhost/db"\n)\n')
+        self.git("init", "-q")
+        self.git("add", "settings.py")
+        self.commit()
+        for flags in [[], ["--json"]]:
+            p = self.cli("scan_secrets", ".", "--history", *flags)
+            self.assertEqual(p.returncode, 0)
+            self.assertFalse(value in p.stdout or value in p.stderr)
+            self.assertIn("url-credentials", p.stdout)
+            if flags:
+                data = json.loads(p.stdout)
+                self.assertTrue(data["history"] and data["findings"])
+
     def test_clean_history(self):
         self.git("init", "-q")
         self.commit()

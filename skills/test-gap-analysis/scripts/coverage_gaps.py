@@ -43,6 +43,7 @@ import sys
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 from pathlib import Path
+from typing import TypedDict
 
 SKIP_DIRS = {
     ".git", ".hg", ".svn", "node_modules", "vendor", "dist", "build", "out",
@@ -413,8 +414,20 @@ def _excluded(rel: str, excludes: list[str]) -> bool:
 
 # ---------------------------------------------------------------- analysis
 
+class FileReport(TypedDict):
+    file: str
+    lines: int
+    covered: int
+    line_pct: float
+    branches: int
+    branches_covered: int
+    uncovered_ranges: list[tuple[int, int]]
+    partial_branches: list[dict[str, int]]
+    covered_lines: list[int]
+
+
 def analyse(cov: dict[str, FileCov], changed: dict[str, set[int]] | None, excludes: list[str]) -> dict:
-    files = []
+    files: list[FileReport] = []
     tot_lines = tot_cov = tot_br = tot_br_cov = 0
     for name, fc in sorted(cov.items()):
         if _excluded(name, excludes):

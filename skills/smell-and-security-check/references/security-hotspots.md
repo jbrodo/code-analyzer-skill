@@ -4,7 +4,7 @@ A **security hotspot** is security-sensitive code whose safety depends on its co
 
 ## Review status (every hotspot gets one)
 - `safe` — the context makes it safe; write the reason in one sentence (e.g. "MD5 used only as a cache key, not for integrity").
-- `to-fix` — the review found an exploitable flaw: move it to the security issues list with source, path, sink, CWE.
+- `to-fix` — the review found an exploitable flaw: keep the hotspot row and cross-reference a security issue with source, path, sink, CWE.
 - `to-review` — needs context you cannot see (deployment config, threat model, caller outside the repo): write the exact question and who can answer it.
 - `accepted` — the project documented the risk (comment, ADR, suppression with justification): cite it.
 

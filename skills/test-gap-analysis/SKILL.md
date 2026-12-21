@@ -41,6 +41,8 @@ Score each gap with `references/test-design.md` (*Risk ranking*): what breaks if
 ### 6. Design the missing tests
 For each gap worth closing, design the test from the **contract** (docs, types, names, callers, the issue or the PR description), not from what the code happens to do today:
 - One behaviour per test, named after it (`rejects_coupon_above_50_percent`), with arrange / act / assert and a precise assertion on the outcome.
+- For each public error path, assert the specific exception class and its stable contract (error code, offending input in the message or structured field, and unchanged state). Use a distinctive message fragment rather than matching incidental wording. In pytest, capture the exception and assert the relevant field or substring even in a proposal. Never echo sensitive input.
+- For each parser or numeric conversion, compare empty, malformed, signed, boundary and unknown variants. Trace failures before validation as well as explicit rejection. Flag unexpected conversion exceptions or accepted invalid values as suspected defects, separately from tests of agreed behaviour.
 - Choose the cheapest level that proves the behaviour: unit first, integration where the risk is in the wiring, end-to-end only for a critical user path.
 - Pick inputs with the techniques in `references/test-design.md` (equivalence classes, boundaries, decision tables, state transitions, property-based tests for parsers, serializers and pure functions).
 - Keep tests deterministic: fake time, seed randomness, no real network, no sleeps, no order dependence.
@@ -57,6 +59,8 @@ For each gap worth closing, design the test from the **contract** (docs, types, 
 - Run the project's linter and type checker on the new test files. Report the exact commands and results; if something could not be run, say so.
 
 ### 9. Report
+Before delivering even a proposal, review each exception assertion against a hypothetical change that keeps the exception type but drops its required payload. If the test would still pass, add an assertion on the stable field or message fragment. Check each conversion for a malformed input that bypasses the intended error. Keep those defects separate from expected behaviour.
+
 Use `references/test-gap-report.md` (it extends `references/report-format.md`): coverage before and after (overall and, in diff mode, diff coverage), the ranked gaps `TG1…` with location, risk, the behaviour left untested and the proposed test, suspected defects found on the way, what was excluded and why, and at most 5 next steps.
 
 ## Rules
