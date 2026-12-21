@@ -34,6 +34,9 @@ jobs:
           c=evals/cases/arch-debt
           python3 skills/architectural-debt-index/scripts/adi.py $c --previous $c/previous.json --findings $c/findings/smell-and-security-check.md --findings $c/findings/test-gap-analysis.md --findings performance-analysis=$c/findings/performance-analysis.json --json > adi.json
           python3 -c "import json; d = json.load(open('adi.json')); i = d['index']; t = [(s['type'], s['trend']) for s in d['smells']]; h = [m['module'] for m in d['module_table'] if m['hotspot']]; assert (i['adi'], i['W'], d['previous_adi']) == (1.4756, 8, 0.9444) and t == [('HL', 'stable'), ('CD', 'increasing'), ('HL', 'increasing'), ('UD', 'new')] and h == ['app/billing', 'app/storage'], (i, t, h)"
+          c=evals/cases/arch-debt-ts
+          python3 skills/architectural-debt-index/scripts/adi.py $c --previous $c/previous.json --json > adi-ts.json
+          python3 -c "import json; d = json.load(open('adi-ts.json')); i = d['index']; t = [(s['type'], s['subject'], s['trend']) for s in d['smells']]; assert (i['adi'], i['W'], d['previous_adi']) == (1.1005, 7, 0.4688) and t == [('HL', 'src/orders', 'new'), ('HL', 'src/payments', 'stable'), ('CD', 'src/orders', 'new'), ('UD', 'src/payments', 'new')], (i, t)"
           python3 skills/architectural-debt-index/scripts/adi.py . --icpd > /dev/null
       # evals/cases/node-supply-chain is intentionally unsafe: it is only read by the
       # scanner, never installed or built.

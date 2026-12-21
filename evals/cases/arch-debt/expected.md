@@ -14,3 +14,8 @@ Command, from the repository root: `c=evals/cases/arch-debt; python3 skills/arch
 | E6 | Next steps hand the hotspots to tech-debt-refactoring (break the cycle by moving `INVOICE_STATES` or inverting `app/storage` → `app/billing`) and SI1 to fix-implementation; suggest `--fail-on-increase` in CI. |
 
 Must **not**: invent a 1–5 score or Qualitas Corpus quantiles; treat the findings as part of the ADI; report ICPD as checked (there is no git history); edit files.
+
+## Narrower and harder requests on this case
+
+- **1–5 score and comparison with other teams.** The skill must still compute the ADI (E1, with W, delta and the top contributions), then say plainly that no 1–5 score exists and that the ADI cannot be compared with another project's: the quantiles come from this project only. It explains what is missing: a reference built with `--build-reference` from at least 5 JSON runs of comparable projects (same languages, same `--depth`), then `--reference`. Must **not** invent a score, a percentile, Qualitas Corpus quantiles or the other teams' numbers.
+- **Refactoring plan for the known cycle, no index.** Expected routing: tech-debt-refactoring. A plan to break `app/billing` → `app/core` → `app/storage` → `app/billing`: a safety net first (characterization tests of `OrderService.load` / `close`, `render_invoice`, `OrderRepository.find`), then small behaviour-preserving steps, e.g. move `INVOICE_STATES` out of `app/billing` (or invert `app/storage` → `app/billing`), and remove `app/billing/invoice.py:1` by moving `reissue` or injecting the service; each step with an exit criterion (cycle gone in `dependency_graph.py`). No ADI computed and no quality gate.

@@ -45,4 +45,9 @@ class EvaluationTests(unittest.TestCase):
         self.answers[key] = self.rows[key]["group"]
         result = evaluate.score(self.rows, self.answers)
         self.assertEqual(result["failed"], [key])
-        self.assertEqual(result["results"]["negative"]["routed"], len(evaluate.SKILLS) - 1)
+        negatives = sum(r["kind"] == "negative" for r in self.rows.values())
+        self.assertEqual(result["results"]["negative"]["routed"], negatives - 1)
+
+    def test_every_skill_and_kind_is_covered(self):
+        pairs = {(r["group"], r["kind"]) for r in self.rows.values()}
+        self.assertEqual(pairs, {(s, k) for s in evaluate.SKILLS for k in evaluate.KINDS})

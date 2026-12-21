@@ -62,6 +62,8 @@ Before writing the report, take every figure from a file, not from memory:
 
 ### 9. Report
 Use `references/performance-report.md` (it extends `references/report-format.md`). Number items `P1…Pn` by measured impact. For implemented changes, every item has the location with a line number, the evidence of the bottleneck (profile share, plan node, query count), the change, and the **before → after numbers with the measurement method**. Proposed but unmeasured changes are listed separately as *estimated*, never mixed with measured results.
+- Every item gets its own `P` id, a `file:line` and a severity, in every mode. That includes inefficiencies you measured as negligible today: list them as `low` with their measured share and how they grow with input size (an O(n·k) list lookup or a regex compiled in a loop can grow from negligible to large). Do not fold them into one unanchored "remainder" sentence.
+- Every index or cache you recommend states its cost: write amplification and storage for an index, memory and invalidation for a cache or a dict built up front.
 
 ## Rules
 - No number without a measurement you ran or a source you quote. Never invent timings, plans, query counts or speedups. Estimates are labelled as estimates.

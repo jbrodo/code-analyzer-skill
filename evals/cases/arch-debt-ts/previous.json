@@ -1,0 +1,21 @@
+{
+ "note": "adi.py --json output of release 2.2.0, before src/payments/gateway.ts imported src/orders (trimmed)",
+ "index": {
+  "adi": 0.4688
+ },
+ "smells": [
+  {
+   "type": "HL",
+   "subject": "src/payments",
+   "vertices": [
+    "src/db",
+    "src/http",
+    "src/orders",
+    "src/payments",
+    "src/reports",
+    "src/shared"
+   ],
+   "raw_severity": 5
+  }
+ ]
+}
