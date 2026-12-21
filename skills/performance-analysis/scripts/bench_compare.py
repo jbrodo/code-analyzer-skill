@@ -8,23 +8,36 @@ the --out file you name.
     python3 bench_compare.py run --name before --runs 15 --warmup 3 --out before.json -- python3 app.py --report
     # 2. apply the change, then measure again with the same command and settings
     python3 bench_compare.py run --name after --runs 15 --warmup 3 --out after.json -- python3 app.py --report
-    # 3. compare: medians, spread, p95, bootstrap 95% CI of the ratio, Mann-Whitney p-value, verdict
-    python3 bench_compare.py compare before.json after.json
+    # 3. compare: medians, spread, p95, bootstrap 95% CI of the ratio, Mann-Whitney p-value,
+    #    verdict, and whether the program printed the same output before and after
+    python3 bench_compare.py compare before.json after.json --require-same-output
+    # 4. paste the numbers instead of retyping them, then check the written report
+    python3 bench_compare.py table before.json after.json
+    python3 bench_compare.py verify report.md before.json after.json --evidence profile.txt
 
 `compare` also accepts plain-text files with one sample per line (any unit, the
 same in both files), so numbers from pytest-benchmark, JMH, hyperfine, k6,
 EXPLAIN ANALYZE timings or a load test can be compared the same way.
 Exit code of `compare`: 0 = improved or unchanged, 1 = regression beyond the
-threshold (handy as a CI guard with --fail-on-regression), 2 = bad input.
+threshold (handy as a CI guard with --fail-on-regression) or, with
+--require-same-output, a different output, 2 = bad input.
+
+`verify` reads a report and lists every timing, ratio, percentage and memory
+figure that matches no value of the given measurements (summaries, the
+comparison of the first two, and any number in the --evidence files, such as
+saved profiler or EXPLAIN output). Lines that say "estimate" are skipped.
+Exit code of `verify`: 0 = every figure traced, 1 = untraced figures, 2 = bad input.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
 import platform
 import random
+import re
 import statistics
 import subprocess
 import sys
@@ -118,6 +131,13 @@ def max_rss_kb() -> float | None:
     return rss / 1024 if sys.platform == "darwin" else float(rss)  # macOS reports bytes
 
 
+def children_cpu_ms() -> float | None:
+    if resource is None:
+        return None
+    usage = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return (usage.ru_utime + usage.ru_stime) * 1000
+
+
 def environment() -> dict[str, object]:
     env: dict[str, object] = {
         "platform": platform.platform(),
@@ -137,20 +157,31 @@ def cmd_run(args: argparse.Namespace) -> int:
     if not command:
         print("error: give the command after --", file=sys.stderr)
         return 2
-    samples = []
+    samples: list[float] = []
+    cpu_samples: list[float] = []
+    digests: set[str] = set()
+    output = b""
     total = args.warmup + args.runs
     for i in range(total):
+        cpu0 = children_cpu_ms()
         t0 = time.perf_counter()
-        proc = subprocess.run(command, stdout=subprocess.DEVNULL,
+        proc = subprocess.run(command, stdout=subprocess.PIPE,
                               stderr=None if args.show_stderr else subprocess.DEVNULL,
                               timeout=args.timeout)
         elapsed = time.perf_counter() - t0
+        cpu1 = children_cpu_ms()
         if proc.returncode != 0:
             print(f"error: command exited with {proc.returncode} on run {i + 1}; "
                   "a failing command is not a benchmark", file=sys.stderr)
             return 2
+        output = proc.stdout
+        digests.add(hashlib.sha256(output).hexdigest())
         if i >= args.warmup:
             samples.append(elapsed * 1000)
+            if cpu0 is not None and cpu1 is not None:
+                cpu_samples.append(cpu1 - cpu0)
+    if args.save_output:
+        Path(args.save_output).write_bytes(output)
     result = {
         "name": args.name,
         "command": command,
@@ -158,6 +189,10 @@ def cmd_run(args: argparse.Namespace) -> int:
         "warmup": args.warmup,
         "samples": samples,
         "summary": summary(samples),
+        "cpu_ms": summary(cpu_samples) if cpu_samples else None,
+        "output_sha256": digests.pop() if len(digests) == 1 else None,
+        "output_stable": len(digests) <= 1,
+        "output_bytes": len(output),
         "max_rss_kb": max_rss_kb(),
         "environment": environment(),
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
@@ -166,9 +201,17 @@ def cmd_run(args: argparse.Namespace) -> int:
     s = result["summary"]
     print(f"{args.name}: n={s['n']} median={s['median']:.2f} ms p95={s['p95']:.2f} ms "
           f"cv={s['cv']:.1%} -> {args.out}")
+    cpu = result["cpu_ms"]
+    if cpu:
+        print(f"{args.name}: CPU (user+sys) median={cpu['median']:.2f} ms; "
+              f"wall/CPU={s['median'] / cpu['median']:.2f}" if cpu["median"] else
+              f"{args.name}: CPU (user+sys) median=0 ms")
     if s["cv"] > 0.10:
         print("warning: coefficient of variation above 10%: the machine is noisy or the "
               "workload is unstable; add runs, close other load, or pin CPU frequency", file=sys.stderr)
+    if not result["output_stable"]:
+        print("warning: the command printed different output across runs: the output "
+              "cannot prove that a change kept the behaviour", file=sys.stderr)
     return 0
 
 
@@ -188,28 +231,24 @@ def load(path: str) -> tuple[str, list[float], str, dict]:
     return path, xs, "", {}
 
 
-def cmd_compare(args: argparse.Namespace) -> int:
-    try:
-        name_a, a, unit_a, meta_a = load(args.before)
-        name_b, b, unit_b, meta_b = load(args.after)
-    except (OSError, ValueError) as err:
-        print(f"error: {err}", file=sys.stderr)
-        return 2
+def comparison(before: str, after: str, threshold: float = 0.05, alpha: float = 0.05,
+               higher_is_better: bool = False) -> dict:
+    """Compare two sample files; raise ValueError on unusable input."""
+    name_a, a, unit_a, meta_a = load(before)
+    name_b, b, unit_b, meta_b = load(after)
     if len(a) < 2 or len(b) < 2:
-        print("error: need at least 2 samples on each side", file=sys.stderr)
-        return 2
+        raise ValueError("need at least 2 samples on each side")
     if unit_a and unit_b and unit_a != unit_b:
-        print(f"error: units differ ({unit_a} vs {unit_b})", file=sys.stderr)
-        return 2
+        raise ValueError(f"units differ ({unit_a} vs {unit_b})")
     unit = unit_a or unit_b
     sa, sb = summary(a), summary(b)
     ratio = sb["median"] / sa["median"] if sa["median"] else float("nan")
     lo, hi = bootstrap_ratio_ci(a, b)
     p = mann_whitney_p(a, b)
-    lower_is_better = not args.higher_is_better
+    lower_is_better = not higher_is_better
     improved = (ratio < 1) if lower_is_better else (ratio > 1)
-    significant = p < args.alpha and not (lo <= 1 <= hi)
-    meaningful = abs(ratio - 1) >= args.threshold
+    significant = p < alpha and not (lo <= 1 <= hi)
+    meaningful = abs(ratio - 1) >= threshold
     if significant and meaningful:
         verdict = "improved" if improved else "regressed"
     elif significant:
@@ -228,7 +267,16 @@ def cmd_compare(args: argparse.Namespace) -> int:
     for key in ("platform", "cpus", "machine", "python"):
         if env_a.get(key) and env_b.get(key) and env_a[key] != env_b[key]:
             warnings.append(f"environment differs ({key}): {env_a[key]} vs {env_b[key]}")
-    result = {
+    same_output = None
+    if "output_sha256" in meta_a and "output_sha256" in meta_b:
+        if meta_a["output_sha256"] and meta_b["output_sha256"]:
+            same_output = meta_a["output_sha256"] == meta_b["output_sha256"]
+            if not same_output:
+                warnings.append("the output differs between before and after: the change altered "
+                                "the result, so it is a bug until proven otherwise")
+        else:
+            warnings.append("the output varied across runs: identical output cannot be checked")
+    return {
         "before": {"name": name_a, **sa, "max_rss_kb": meta_a.get("max_rss_kb")},
         "after": {"name": name_b, **sb, "max_rss_kb": meta_b.get("max_rss_kb")},
         "unit": unit,
@@ -238,8 +286,21 @@ def cmd_compare(args: argparse.Namespace) -> int:
         "ci95_ratio": [lo, hi],
         "mann_whitney_p": p,
         "verdict": verdict,
+        "same_output": same_output,
+        "cpu_ms_median": [(m.get("cpu_ms") or {}).get("median") for m in (meta_a, meta_b)],
         "warnings": warnings,
     }
+
+
+def cmd_compare(args: argparse.Namespace) -> int:
+    try:
+        result = comparison(args.before, args.after, args.threshold, args.alpha, args.higher_is_better)
+    except (OSError, ValueError) as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 2
+    sa, sb, unit = result["before"], result["after"], result["unit"]
+    lo, hi = result["ci95_ratio"]
+    p, verdict = result["mann_whitney_p"], result["verdict"]
     if args.json:
         print(json.dumps(result, indent=2))
     else:
@@ -250,14 +311,150 @@ def cmd_compare(args: argparse.Namespace) -> int:
         print(f"\nmedian change: {result['change_pct']:+.1f}%{u and ' (' + unit + ')'}  "
               f"speedup x{result['speedup']:.2f}  95% CI of after/before: [{lo:.3f}, {hi:.3f}]  "
               f"Mann-Whitney p={p:.4f}")
-        if meta_a.get("max_rss_kb") and meta_b.get("max_rss_kb"):
-            print(f"peak RSS: {meta_a['max_rss_kb']:.0f} KB -> {meta_b['max_rss_kb']:.0f} KB")
+        if sa.get("max_rss_kb") and sb.get("max_rss_kb"):
+            print(f"peak RSS: {sa['max_rss_kb']:.0f} KB -> {sb['max_rss_kb']:.0f} KB")
+        if result["same_output"] is not None:
+            print(f"same output: {'yes' if result['same_output'] else 'NO'}")
         print(f"verdict: {verdict}")
-        for w in warnings:
+        for w in result["warnings"]:
             print(f"warning: {w}")
     if args.fail_on_regression and verdict == "regressed":
         return 1
+    if args.require_same_output and result["same_output"] is not True:
+        print("error: identical output before and after is not proven", file=sys.stderr)
+        return 1
     return 0
+
+
+# ---------------------------------------------------------------- table and verify
+
+def fmt(x: float, digits: int = 1) -> str:
+    return f"{x:,.{digits}f}"
+
+
+def cmd_table(args: argparse.Namespace) -> int:
+    try:
+        r = comparison(args.before, args.after, args.threshold, args.alpha, args.higher_is_better)
+    except (OSError, ValueError) as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 2
+    a, b, u = r["before"], r["after"], r["unit"] or "units"
+    lo, hi = r["ci95_ratio"]
+    method = f"n={a['n']} / {b['n']}, `bench_compare.py`, 95% CI of after/before [{lo:.3f}, {hi:.3f}], {r['verdict']}"
+    print("| Metric | Before | After | Change | n / method |")
+    print("|---|---|---|---|---|")
+    print(f"| median | {fmt(a['median'])} {u} | {fmt(b['median'])} {u} | "
+          f"{r['change_pct']:+.1f}% (x{r['speedup']:.2f}) | {method} |")
+    print(f"| p95 | {fmt(a['p95'])} {u} | {fmt(b['p95'])} {u} | "
+          f"{(b['p95'] / a['p95'] - 1) * 100 if a['p95'] else float('nan'):+.1f}% | same runs |")
+    print(f"| spread (cv) | {a['cv']:.1%} | {b['cv']:.1%} | | same runs |")
+    if a.get("max_rss_kb") and b.get("max_rss_kb"):
+        print(f"| peak RSS | {a['max_rss_kb'] / 1024:.1f} MB | {b['max_rss_kb'] / 1024:.1f} MB | "
+              f"{(b['max_rss_kb'] / a['max_rss_kb'] - 1) * 100:+.1f}% | largest child process |")
+    if r["same_output"] is not None:
+        print(f"| same output | | | {'yes' if r['same_output'] else 'NO'} | SHA-256 of stdout |")
+    return 0
+
+
+NUMBER = r"(\d{1,3}(?:[,\u202f\u00a0]\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
+UNITS = {"ns": ("time", 1e-6), "us": ("time", 1e-3), "\u00b5s": ("time", 1e-3), "ms": ("time", 1.0),
+         "s": ("time", 1000.0), "sec": ("time", 1000.0), "secs": ("time", 1000.0),
+         "second": ("time", 1000.0), "seconds": ("time", 1000.0), "milliseconds": ("time", 1.0), "min": ("time", 60000.0),
+         "kb": ("mem", 1.0), "kib": ("mem", 1.0), "mb": ("mem", 1024.0), "mib": ("mem", 1024.0),
+         "gb": ("mem", 1024.0 ** 2), "gib": ("mem", 1024.0 ** 2), "%": ("pct", 1.0),
+         "x": ("ratio", 1.0), "\u00d7": ("ratio", 1.0)}
+FIGURE = re.compile(r"(?<![\w.])(?:[x\u00d7]\s?" + NUMBER + r"(?!\.?\d|\w)|" + NUMBER +
+                    r"\s?(ns|us|\u00b5s|milliseconds|ms|seconds|second|secs|sec|min|s|kib|kb|mib|mb|gib|gb|%|x|\u00d7)"
+                    r"(?![a-z0-9])(?!\s?(?:CI|confidence|percentile|quantile)))",
+                    re.IGNORECASE)
+
+
+def figures(line: str) -> list[tuple[str, str, float, float, int]]:
+    """(text, kind, value as written, scale to the base unit, decimals) per unit-bearing number."""
+    out = []
+    for m in FIGURE.finditer(line):
+        raw, unit = (m.group(1), "x") if m.group(1) else (m.group(2), m.group(3).lower())
+        clean = re.sub(r"[,\u202f\u00a0]", "", raw)
+        decimals = len(clean.split(".")[1]) if "." in clean else 0
+        kind, scale = UNITS[unit]
+        out.append((m.group(0).strip(), kind, float(clean), scale, decimals))
+    return out
+
+
+def candidates(paths: list[str], evidence: list[str]) -> dict[str, list[float]]:
+    values: dict[str, list[float]] = {"time": [], "mem": [], "pct": [], "ratio": [], "any": []}
+    metas = []
+    for path in paths:
+        _, xs, unit, meta = load(path)
+        metas.append(meta)
+        s = summary(xs)
+        kind = "time" if unit in ("", "ms") else "any"
+        values[kind] += [s[k] for k in ("min", "median", "mean", "stdev", "mad", "p90", "p95", "max")] + xs
+        values["pct"].append(s["cv"] * 100)
+        values["any"] += [s["n"]]
+        cpu = meta.get("cpu_ms") or {}
+        values["time"] += [cpu[k] for k in ("min", "median", "mean", "p95", "max") if k in cpu]
+        if meta.get("max_rss_kb"):  # KiB; also accept decimal MB (KB / 1000)
+            values["mem"] += [meta["max_rss_kb"], meta["max_rss_kb"] * 1024 / 1000]
+    if len(paths) >= 2:
+        for before, after in zip(paths, paths[1:]):
+            r = comparison(before, after)
+            ratio = r["ratio_median"]
+            values["ratio"] += [r["speedup"], ratio, 1 / ratio if ratio else 0.0, *r["ci95_ratio"]]
+            values["pct"] += [abs(r["change_pct"]), *(abs(1 - c) * 100 for c in r["ci95_ratio"])]
+            a, b = r["before"], r["after"]
+            if a["p95"]:
+                values["pct"].append(abs(b["p95"] / a["p95"] - 1) * 100)
+                values["ratio"] += [a["p95"] / b["p95"] if b["p95"] else 0.0]
+            if a.get("max_rss_kb") and b.get("max_rss_kb"):
+                values["pct"].append(abs(b["max_rss_kb"] / a["max_rss_kb"] - 1) * 100)
+            values["any"].append(r["mann_whitney_p"])
+    for path in evidence:
+        for m in re.finditer(NUMBER, Path(path).read_text(encoding="utf-8", errors="replace")):
+            values["any"].append(float(re.sub(r"[,\u202f\u00a0]", "", m.group(1))))
+    return values
+
+
+def close(candidate: float, written: float, decimals: int) -> bool:
+    """True if `written` is `candidate` rounded to the shown decimals or to 3 significant digits."""
+    candidate = abs(candidate)
+    return (abs(candidate - written) <= 0.5 * 10 ** -decimals + 1e-9 * max(1.0, candidate)
+            or abs(candidate - written) <= 0.005 * candidate)
+
+
+def traced(kind: str, written: float, scale: float, decimals: int, values: dict[str, list[float]]) -> bool:
+    # measured values are in the base unit (ms, KiB); quoted raw numbers are taken as written
+    return (any(close(c / scale, written, decimals) for c in values[kind])
+            or any(close(c, written, decimals) for c in values["any"]))
+
+
+def cmd_verify(args: argparse.Namespace) -> int:
+    try:
+        values = candidates(args.measurements, args.evidence)
+        lines = Path(args.report).read_text(encoding="utf-8").splitlines()
+    except (OSError, ValueError, KeyError) as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 2
+    skipping = False
+    untraced = []
+    checked = 0
+    for no, line in enumerate(lines, 1):
+        if line.startswith("#"):
+            skipping = bool(re.search(r"estimat|not measured", line, re.IGNORECASE))
+        if skipping or re.search(r"estimat|~|\u2248|reference measurement", line, re.IGNORECASE):
+            continue
+        for text, kind, written, scale, decimals in figures(line):
+            checked += 1
+            if not traced(kind, written, scale, decimals, values):
+                untraced.append((no, text, line.strip()))
+    if args.json:
+        print(json.dumps({"checked": checked, "untraced": [
+            {"line": n, "figure": t, "text": x} for n, t, x in untraced]}, indent=2))
+    else:
+        for n, t, x in untraced:
+            print(f"{args.report}:{n}: untraced figure {t!r}: {x[:120]}")
+        print(f"{checked} figures checked, {len(untraced)} untraced")
+    return 1 if untraced else 0
 
 
 def main() -> int:
@@ -271,6 +468,7 @@ def main() -> int:
     run.add_argument("--timeout", type=float, default=None, help="seconds per run")
     run.add_argument("--out", required=True)
     run.add_argument("--show-stderr", action="store_true")
+    run.add_argument("--save-output", help="write the stdout of the last run to this file")
     run.add_argument("command", nargs=argparse.REMAINDER)
     run.set_defaults(func=cmd_run)
 
@@ -281,8 +479,26 @@ def main() -> int:
     cmp_.add_argument("--alpha", type=float, default=0.05)
     cmp_.add_argument("--higher-is-better", action="store_true", help="for throughput (req/s, ops/s)")
     cmp_.add_argument("--fail-on-regression", action="store_true")
+    cmp_.add_argument("--require-same-output", action="store_true",
+                      help="exit 1 unless both runs printed the same output (needs JSON from `run`)")
     cmp_.add_argument("--json", action="store_true")
     cmp_.set_defaults(func=cmd_compare)
+
+    tab = sub.add_parser("table", help="print the before/after rows of the report from two runs")
+    tab.add_argument("before")
+    tab.add_argument("after")
+    tab.add_argument("--threshold", type=float, default=0.05)
+    tab.add_argument("--alpha", type=float, default=0.05)
+    tab.add_argument("--higher-is-better", action="store_true")
+    tab.set_defaults(func=cmd_table)
+
+    ver = sub.add_parser("verify", help="list figures in a report that no measurement supports")
+    ver.add_argument("report")
+    ver.add_argument("measurements", nargs="*", help="JSON from `run` or sample files, in before, after order")
+    ver.add_argument("--evidence", action="append", default=[],
+                     help="saved raw output (profile, EXPLAIN ANALYZE, query log) whose numbers may be quoted")
+    ver.add_argument("--json", action="store_true")
+    ver.set_defaults(func=cmd_verify)
 
     args = parser.parse_args()
     if args.cmd == "run" and (args.runs < 1 or args.warmup < 0):

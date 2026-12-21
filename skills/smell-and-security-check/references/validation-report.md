@@ -58,6 +58,8 @@ The gate judges what is in scope: in diff mode, pre-existing items do not fail t
 ## Code smells
 | Id | Where | Smell | Metric | Severity | Cost | Refactoring |
 |---|---|---|---|---|---|---|
+
+Measured, not reported: <unit, metric and value, threshold, reason it has no concrete cost; or "none">
 | CS1 | `path:10-140` | Long function / high complexity | 130 lines, CCN 24 | medium | 3 bug fixes in 6 months in this function | extract validation and pricing steps |
 
 ## Accepted / pre-existing
