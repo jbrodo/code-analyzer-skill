@@ -2,7 +2,8 @@
 """Copy the shared references and scripts into every skill.
 
 Each skill must be self-contained (skills are installed one folder at a time),
-so the files under shared/ are copied into each skill. Edit shared/, then run:
+so the files under shared/ are copied into each skill (SKILL_FILES: only into
+the skills listed). Edit shared/, then run:
 
     python3 scripts/sync_shared.py          # write copies
     python3 scripts/sync_shared.py --check  # exit 1 if any copy is stale (CI)
@@ -27,6 +28,11 @@ MAPPING = {
     "scripts/detect_stack.py": "scripts/detect_stack.py",
 }
 
+# source (relative to shared/) -> skills that also ship it, at the same path
+SKILL_FILES = {
+    "scripts/dependency_graph.py": ["smell-and-security-check", "architectural-debt-index"],
+}
+
 
 def planned_copies() -> list[tuple[Path, Path]]:
     pairs = []
@@ -40,6 +46,9 @@ def planned_copies() -> list[tuple[Path, Path]]:
                         pairs.append((f, dst / f.relative_to(src)))
             else:
                 pairs.append((src, dst))
+    for src_rel, skills in SKILL_FILES.items():
+        for name in skills:
+            pairs.append((SHARED / src_rel, SKILLS / name / src_rel))
     return pairs
 
 

@@ -14,7 +14,7 @@ Validate a codebase, module or change against four families of problems and give
 | **Security issue** | Is there an exploitable flaw: untrusted data reaches a dangerous sink, or a control is missing? | Fix | `references/security-issues.md` |
 | **Security hotspot** | Is this security-sensitive code safe *in its context*? | Review, then mark Safe or Fix | `references/security-hotspots.md` |
 
-Related skills: send confirmed bugs (not smells) to **code-analysis** for a full report, fixes to **fix-implementation**, a broad standards scorecard to **best-practices-audit**.
+Related skills: send confirmed bugs (not smells) to **code-analysis** for a full report, fixes to **fix-implementation**, a broad standards scorecard to **best-practices-audit**, a tracked index of architectural debt (cycles, hubs, unstable dependencies weighted by centrality and history) to **architectural-debt-index**.
 
 ## Workflow
 
