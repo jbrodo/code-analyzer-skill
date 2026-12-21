@@ -363,7 +363,7 @@ UNITS = {"ns": ("time", 1e-6), "us": ("time", 1e-3), "\u00b5s": ("time", 1e-3), 
          "kb": ("mem", 1.0), "kib": ("mem", 1.0), "mb": ("mem", 1024.0), "mib": ("mem", 1024.0),
          "gb": ("mem", 1024.0 ** 2), "gib": ("mem", 1024.0 ** 2), "%": ("pct", 1.0),
          "x": ("ratio", 1.0), "\u00d7": ("ratio", 1.0)}
-FIGURE = re.compile(r"(?<![\w.])(?:[x\u00d7]\s?" + NUMBER + r"(?!\.?\d)|" + NUMBER +
+FIGURE = re.compile(r"(?<![\w.])(?:[x\u00d7]\s?" + NUMBER + r"(?!\.?\d|\w)|" + NUMBER +
                     r"\s?(ns|us|\u00b5s|milliseconds|ms|seconds|second|secs|sec|min|s|kib|kb|mib|mb|gib|gb|%|x|\u00d7)"
                     r"(?![a-z0-9])(?!\s?(?:CI|confidence|percentile|quantile)))",
                     re.IGNORECASE)

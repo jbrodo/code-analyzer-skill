@@ -224,7 +224,7 @@ class RegressionTests(unittest.TestCase):
         table = self.cli("bench_compare", "table", "a.txt", "b.txt")
         self.assertEqual(table.returncode, 0, table.stderr)
         report = ("# Result\n" + table.stdout +
-                  "Median 6.15 s -> 123 ms, 6,151 ms before, speedup x50.0, 99.1% of the time in execute.\n"
+                  "Linux x86_64. Median 6.15 s -> 123 ms, 6,151 ms before, speedup x50.0, 99.1% of the time in execute.\n"
                   "Also 98% faster at p95, 95% CI shown above.\n"
                   "Invented: after 120 ms, speedup ×60.\n"
                   "P5 would save about ~40 ms (estimate).\n"

@@ -5,7 +5,7 @@ description: Implement a minimal tested correction for a specific defect, or pro
 
 # Fix implementation
 
-Choose the mode before touching files. For advice, a proposed patch or read-only access, describe the regression test and show a suggested diff without modifying the checkout. Mark unrun checks as proposed. Apply steps 2 and 4 to the working tree only for an implementation request.
+Choose the mode before touching files. For advice, a proposed patch or read-only access, describe the regression test and show a suggested diff without modifying the checkout. Mark unrun checks as proposed. A request for "the diff only" or "just the patch" still gets the regression test: put it in the same diff as a test-file hunk, so the patch shows both the fix and the test that fails before it. Drop the test only when the user says so explicitly. Before showing a proposed diff, apply it to a scratch copy outside the checkout (`git apply --check` or `patch --dry-run`) so the hunk headers are valid, and run the test there against the unmodified code and then the patched code. Report each result with the code it ran on; if you had to change anything else to run it, say what. Apply steps 2 and 4 to the working tree only for an implementation request.
 
 If the cause is unknown, use **root-cause-analysis** when available. Otherwise reproduce the symptom, test competing explanations and trace the first violated contract before choosing a fix.
 
