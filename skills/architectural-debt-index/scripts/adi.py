@@ -34,6 +34,7 @@ import argparse
 import bisect
 import io
 import json
+import math
 import re
 import subprocess
 import sys
@@ -42,7 +43,6 @@ import tempfile
 from collections import Counter, defaultdict
 from itertools import combinations
 from pathlib import Path
-from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dependency_graph as dg  # noqa: E402  (shipped next to this script)
@@ -76,10 +76,9 @@ STATUS_RE = re.compile(r"\b(false[- ]positive|accepted)\b", re.I)
 # --- quantiles -------------------------------------------------------------
 
 def quantile(x: float, ref: list[float]) -> float:
-    """Mid-distribution quantile of x in a sorted reference list, in [0, 1]
-    (0 for an empty reference)."""
+    """Mid-distribution quantile of x in a sorted reference list, in [0, 1]."""
     if not ref:
-        return 0.0
+        raise ValueError("empty quantile reference")
     lo, hi = bisect.bisect_left(ref, x), bisect.bisect_right(ref, x)
     return (lo + 0.5 * (hi - lo)) / len(ref)
 
@@ -144,7 +143,7 @@ def median(values: list[int]) -> float:
 
 def detect(graph: dict, ud_ratio: float) -> list[dict]:
     g, nodes, adj, rev = graph["g"], graph["nodes"], graph["adj"], graph["rev"]
-    smells = []
+    smells: list[dict] = []
 
     for comp in dg.sccs(nodes, adj):
         members = set(comp)
@@ -181,14 +180,14 @@ def detect(graph: dict, ud_ratio: float) -> list[dict]:
         iv = instability(v, adj, rev)
         if not out or iv is None:
             continue
-        less = [w for w in out if (instability(w, adj, rev) or 0) > iv]
+        less = {w: value for w in out if (value := instability(w, adj, rev)) is not None and value > iv}
         if less and len(less) / len(out) > ud_ratio:
             smells.append({
                 "type": "UD", "subject": v, "vertices": sorted({v, *less}), "core": [v],
                 "raw_severity": len(less),
                 "severity_basis": f"{len(less)} of {len(out)} dependencies less stable than I={iv:.2f}",
                 "evidence": [{"from": v, "to": w, "where": g.edges[(v, w)]["where"], "count": g.edges[(v, w)]["count"],
-                              "I_to": round(instability(w, adj, rev) or 0.0, 2)} for w in less],
+                              "I_to": round(less[w], 2)} for w in less],
             })
     return smells
 
@@ -225,7 +224,7 @@ def detect_icpd(root: Path, graph: dict, since: str | None, min_support: int,
         for a, b in combinations(files, 2):
             if fm[a] != fm[b]:
                 pairs[(a, b)] += 1
-    smells: list[dict[str, Any]] = []
+    smells: list[dict] = []
     for (a, b), n in pairs.items():
         ma, mb = fm[a], fm[b]
         conf = n / min(changes[a], changes[b])
@@ -385,13 +384,13 @@ def parse_findings(spec: str) -> list[dict]:
             line = r.get("line") or (where.rsplit(":", 1)[1] if ":" in where else None)
             sev = str(r.get("severity") or r.get("risk") or "").lower() or None
             items.append({"id": str(r.get("id") or f"{Path(path).stem}#{i}"), "file": file,
-                          "line": int(str(line)) if str(line or "").isdigit() else None,
+                          "line": int(str(line)) if str(line).isdecimal() else None,
                           "severity": sev if sev in SEVERITIES else None,
                           "title": r.get("title") or r.get("rule") or r.get("kind") or r.get("message") or "",
                           "status": r.get("status"), "skill": r.get("skill") or skill or None})
         return [x for x in items if x["file"]]
 
-    current: dict[str, Any] | None = None
+    current: dict | None = None
     for line in text.splitlines():
         m = ID_HEADING.match(line) or ID_ROW.match(line)
         if m:
@@ -419,8 +418,9 @@ def parse_findings(spec: str) -> list[dict]:
             current["status"] = "false-positive" if st.group(1).lower().startswith("false") else "accepted"
     for x in items:
         if not x["skill"]:
-            prefix = re.match(r"[A-Z]+", x["id"])
-            x["skill"] = PREFIX_SKILL.get(prefix.group(0)) if prefix else None
+            match = re.match(r"[A-Z]+", x["id"])
+            prefix = match.group(0) if match else ""
+            x["skill"] = PREFIX_SKILL.get(prefix)
     return [x for x in items if x["file"]]
 
 
@@ -572,6 +572,27 @@ def print_report(r: dict, top: int) -> None:
     print("\nEdges come from pattern matching and co-changes from git: confirm each smell in the source before reporting it.")
 
 
+def check_samples(samples: object, field: str) -> None:
+    if not isinstance(samples, list) or any(
+        type(n) not in (int, float) or not math.isfinite(n) or n < 0 for n in samples
+    ):
+        raise ValueError(f"{field} must contain finite nonnegative numbers")
+
+
+def validate_reference(ref: dict) -> None:
+    if not isinstance(ref, dict) or not isinstance(ref.get("severity", {}), dict):
+        raise ValueError("invalid reference structure")
+    for field in ("adi", "pagerank"):
+        check_samples(ref.get(field, []), field)
+    for name, values in ref.get("severity", {}).items():
+        check_samples(values, name)
+    count = len(ref.get("adi", []))
+    if "projects" in ref and (type(ref["projects"]) is not int or ref["projects"] != count):
+        raise ValueError("projects must match the number of ADI values")
+    if not (count or ref.get("pagerank") or any(ref.get("severity", {}).values())):
+        raise ValueError("empty reference")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("path", nargs="?", default=".")
@@ -596,6 +617,13 @@ def main() -> int:
     ap.add_argument("--fail-above", type=float, default=None, help="exit 1 if ADI is above this value")
     ap.add_argument("--fail-on-increase", action="store_true", help="exit 1 if ADI grew since the previous version")
     args = ap.parse_args()
+
+    if args.fail_above is not None and (not math.isfinite(args.fail_above) or args.fail_above < 0):
+        ap.error("--fail-above requires a finite nonnegative threshold")
+    if not 0 <= args.ud_ratio <= 1 or not 0 <= args.min_confidence <= 1:
+        ap.error("ratios and confidence must be between zero and one")
+    if args.fail_on_increase and not (args.previous or args.previous_rev):
+        ap.error("--fail-on-increase requires --previous or --previous-rev")
 
     if args.build_reference:
         runs = [Path(args.path), *args.runs] if args.path != "." else args.runs
@@ -625,13 +653,18 @@ def main() -> int:
     try:
         if args.previous:
             prev = json.loads(args.previous.read_text())
-            previous = prev.get("smells", [])
+            if not isinstance(prev, dict) or not isinstance(prev.get("index", {}), dict) or not isinstance(prev.get("smells"), list):
+                raise ValueError("expected an ADI report with a smells list")
+            previous = prev["smells"]
             previous_adi = prev.get("index", {}).get("adi")
+            if previous_adi is not None or args.fail_on_increase:
+                if type(previous_adi) not in (int, float) or not math.isfinite(previous_adi) or previous_adi < 0:
+                    raise ValueError("expected a finite nonnegative previous ADI")
             history_source = f"compared with {args.previous}"
         elif args.previous_rev:
             previous, previous_pr = snapshot_at(root, args.previous_rev, args.depth, args.max_files, args.ud_ratio)
             history_source = f"compared with {args.previous_rev}"
-    except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as e:
+    except (OSError, ValueError, OverflowError, RuntimeError, subprocess.TimeoutExpired) as e:
         print(f"cannot load the previous version: {e}", file=sys.stderr)
         return 2
     if args.previous_rev:
@@ -643,7 +676,7 @@ def main() -> int:
     for spec in args.findings:
         try:
             findings += parse_findings(spec)
-        except (OSError, ValueError) as e:
+        except (OSError, ValueError, OverflowError) as e:
             print(f"cannot read findings {spec}: {e}", file=sys.stderr)
             return 2
     findings_summary = link_findings(findings, smells, graph["file_module"]) if findings else {"total": 0, "unmatched": []}
@@ -652,7 +685,8 @@ def main() -> int:
     if args.reference:
         try:
             reference = json.loads(args.reference.read_text())
-        except (OSError, ValueError) as e:
+            validate_reference(reference)
+        except (OSError, ValueError, OverflowError) as e:
             print(f"cannot read reference: {e}", file=sys.stderr)
             return 2
     else:
@@ -660,8 +694,8 @@ def main() -> int:
                      "but is not comparable across projects without --reference")
     pr = pagerank(graph["nodes"], graph["adj"])
     index = compute_index(smells, pr, graph["file_module"], reference, args.icpd_in_index)
-    if previous_pr is not None:
-        prev_smells = [dict(p, trend="single-version") for p in previous or []]
+    if previous_pr is not None and previous is not None:
+        prev_smells = [dict(p, trend="single-version") for p in previous]
         previous_adi = compute_index(prev_smells, previous_pr, {}, reference, False)["adi"]
 
     smells.sort(key=lambda s: (-s["contribution"], -s["asis"], s["type"], s["subject"]))

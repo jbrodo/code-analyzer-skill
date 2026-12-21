@@ -53,7 +53,7 @@ At least 5 projects are needed for a score. Say how many projects the reference 
 For the top smells by contribution, confirm the edges in the source: open one `file:line` per edge from the evidence. Drop edges that are not real imports (comments, strings, test-only code if out of scope) and re-run. Check the declared architecture (ADRs, layer rules): an intended hub, such as a composition root, is still debt in the index but is reported as accepted with its reason.
 
 ### 7. Report
-Use `references/adi-report.md`. Lead with the ADI, W, the comparison (delta and the smells that drove it) and whether a score is available. For each top smell give severity basis, PageRank, History, contribution and the linked findings. End with the module table, "Not checked / limits" and at most 5 next steps, such as handing the top hotspots to **tech-debt-refactoring** or adding `--fail-on-increase` to CI.
+Use `references/adi-report.md`. Lead with the ADI, W, the comparison (delta and the smells that drove it) and whether a score is available. For each top smell give severity basis, PageRank, History, contribution and the linked findings. End with the module table, "Not checked / limits" and at most 5 next steps, including explicit handoffs of structural hotspots to **tech-debt-refactoring** and confirmed implementation defects to **fix-implementation**. For a comparable baseline, include a CI command using `--fail-on-increase` with that baseline. Exit 1 signals regression and exit 2 invalid input.
 
 ## Rules
 - Never invent smells, edges, quantiles or findings. Every number comes from `scripts/adi.py` output or from a calculation you show.

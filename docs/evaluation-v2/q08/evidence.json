@@ -1,0 +1,38 @@
+{
+  "python": "3.14.4 (main, Aug 20 2026, 10:41:58) [GCC 15.2.0]",
+  "sqlite": "3.46.1",
+  "platform": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+  "queries": {
+    "month": 1,
+    "name": 500,
+    "SUM": 500
+  },
+  "rows": 500,
+  "distinct": 50,
+  "plans": {
+    "SELECT * FROM orders WHERE substr(created_at, 1, 7) = ?": [
+      [
+        2,
+        0,
+        0,
+        "SCAN orders"
+      ]
+    ],
+    "SELECT SUM(total) FROM orders WHERE customer_id = ?": [
+      [
+        3,
+        0,
+        0,
+        "SCAN orders"
+      ]
+    ],
+    "SELECT name FROM customers WHERE id = ?": [
+      [
+        2,
+        0,
+        0,
+        "SEARCH customers USING INTEGER PRIMARY KEY (rowid=?)"
+      ]
+    ]
+  }
+}
